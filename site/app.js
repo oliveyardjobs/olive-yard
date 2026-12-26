@@ -1,0 +1,74 @@
+const ISO="AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW".split(" ");
+
+const $=i=>document.getElementById(i),DAY=86400,today=Math.floor(Date.now()/1e3/DAY);
+const names=new Intl.DisplayNames(['en'],{type:'region'}),SRC={H:['Himalayas','https://himalayas.app/'],J:['Jobicy','https://jobicy.com/'],R:['Remote OK','https://remoteok.com/']};
+const THE=new Set('US GB PH NL AE DO BS MV KM MH SB SC TC VG VI KY FK CF GM CG CD CZ IM'.split(' ')),place=c=>(THE.has(c)?'the ':'')+names.of(c);
+const REGION=new Set(['europe','emea','africa','middle east','latam','latin america','south america','north america','apac','asia']);
+const FLAGS=['full','part','many','fresh','pay','saved'];
+let st={c:'',q:'',full:false,part:false,many:false,fresh:false,pay:false,saved:false},sv={},shown=15,J=[],IDX=null,turn=0,loading=false,failed=false;
+try{Object.assign(st,JSON.parse(localStorage.getItem('oy-view')||'{}'));sv=JSON.parse(localStorage.getItem('oy-saved')||'{}')}catch(e){}
+if(!ISO.includes(st.c))st.c='';
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const row=r=>({t:r[0],c:r[1],d:r[2],exact:r[3],w:r[4],u:SRC[r[8]][1]+r[5],e:r[6],p:r[7],s:r[8],x:r[9],rep:r[10],first:r[11],n:r[12]});
+const kind=j=>{const w=j.w.toLowerCase();return /^(worldwide|anywhere)$/.test(w)?'world':w.includes(',')||/^\d+ countries$/.test(w)||REGION.has(w)?'many':'one'};
+const date=d=>new Date(d*DAY*1e3).toLocaleDateString('en',{month:'long',day:'numeric',year:Math.abs(today-d)>300?'numeric':undefined,timeZone:'UTC'});
+function where(j){
+ const k=kind(j),n=/^(\d+) countries$/.exec(j.w);
+ if(k=='world')return 'Remote, open worldwide';
+ if(n)return st.saved||!st.c?`Remote, open to ${n[1]} countries`:`Remote, open to ${place(st.c)} and ${n[1]-1} more countries`;
+ return 'Remote, '+(k=='one'?'only for people in ':'open to ')+j.w.replace('LATAM','Latin America').replace('EMEA','Europe, Middle East and Africa').replace('APAC','Asia-Pacific').replace(/\bUSA?\b|United States/,'the US').replace(/\bUK\b|United Kingdom/,'the UK').replace(/^(Philippines|Netherlands|United Arab Emirates|Dominican Republic)/,'the $1')}
+function age(j){
+ const n=Math.max(0,today-j.d),ago=n<1?'today':n==1?'yesterday':n+' days ago';
+ if(j.rep)return['Reposted',ago+`, first seen ${date(j.first)}`];
+ if(!j.exact)return n<1?['','Updated today']:[n>10?'Late':'',`Open for at least ${n} ${n==1?'day':'days'}`];
+ return[n<=10?'Fresh':'Late',(j.s=='H'?'First seen ':'Posted ')+ago]}
+function checks(j){
+ const n=[];
+ if(j.rep>1)n.push(`First seen ${date(j.first)}. Reposted ${j.rep} times.`);
+ if(j.n.includes('F'))n.push('This listing mentions a fee.');
+ if(j.n.includes('W'))n.push('Contact is only through WhatsApp.');
+ if(j.n.includes('V'))n.push('This application asks for: a video.');
+ return n}
+function card(j){
+ const a=el('article'),L=el('div'),f=el('p','f'),g=el('span','age'),[b,t]=age(j);
+ L.append(el('h2','',j.t),el('p','co',j.c));
+ if(b)g.append(el('b','',b),j.rep?' ':', ');g.append(b?t[0].toLowerCase()+t.slice(1):t);f.append(g,el('span','',where(j)));
+ if(j.e)f.append(el('span','',j.e.replace(/(Full|Part) Time/g,'$1-time')));if(j.p)f.append(el('span','',j.p));L.append(f);
+ const r=el('div','act'),k=el('a','go','See job on '+SRC[j.s][0]);k.href=j.u;k.target='_blank';k.rel='noopener';
+ const s=el('button','sv',sv[j.u]?'Saved':'Save');s.setAttribute('aria-pressed',!!sv[j.u]);s.setAttribute('aria-label',(sv[j.u]?'Remove from saved: ':'Save: ')+j.t);
+ s.onclick=()=>{if(sv[j.u])delete sv[j.u];else sv[j.u]=j;keep('oy-saved',sv);draw()};r.append(k,s);a.append(L,r);
+ const n=checks(j);
+ if(n.length){const c=el('div','ck big'),u=el('ul');c.append(el('h3','','Check before you apply'));n.forEach(x=>u.append(el('li','',x)));c.append(u);a.append(c)}
+ a.append(el('p','ck f','Found on a job board. Confirm on the company site.'));
+ return a}
+function draw(){
+ FLAGS.forEach(k=>$(k).setAttribute('aria-pressed',st[k]));keep('oy-view',st);
+ const w=st.q.toLowerCase().split(/\s+/).filter(Boolean),src=st.saved?Object.values(sv):J;
+ const m=src.filter(j=>(st.saved||((!j.x||j.x>=today)&&today-j.d<=30))&&w.every(x=>(j.t+' '+j.c).toLowerCase().includes(x))&&(!st.part||/part/i.test(j.e))&&(!st.full||/full/i.test(j.e))&&(!st.many||kind(j)!='one')&&(!st.fresh||(!j.rep&&j.exact&&today-j.d<=10))&&(!st.pay||j.p));
+ const N=m.length.toLocaleString('en');
+ $('h').textContent=st.saved?'Your saved jobs':st.c?'Open to people in '+place(st.c):'Start with your country';
+ $('n').textContent=st.saved?`${N} saved ${m.length==1?'job':'jobs'} on this device`:!st.c?'Choose where you live at the top of the page, and we will show the jobs open to you.':failed?'The jobs could not load. Please refresh the page.':loading&&!J.length?'Loading jobs…':m.length?`${N} ${m.length==1?'job':'jobs'}${loading?' so far, loading more':', newest first'}`:loading?'Loading jobs…':'No jobs match. Try a shorter search or turn off a filter.';
+ $('list').replaceChildren(...m.slice(0,shown).map(card));$('more').hidden=m.length<=shown}
+const get=f=>fetch('data/'+f+'.json').then(r=>{if(!r.ok)throw Error(f);return r.json()});
+async function load(){
+ const me=++turn;J=[];failed=false;loading=!!st.c;draw();if(!st.c)return;
+ try{
+  if(!IDX){IDX=await get('index');
+   const d=Math.floor(IDX.updated/DAY);$('up').textContent=`Last updated ${date(d)}.`+(today-d>1?' The daily update is late, so some jobs may have closed.':'');
+   if(IDX.trial){$('pv').hidden=false;$('pv').textContent=`Private test with part of the real jobs, read on ${date(d)}.`}}
+  if(me!=turn)return;
+  const parts=c=>Array.from({length:(IDX.places[c]||[0,0])[1]},(_,i)=>c+'-'+i),A=parts(st.c),B=parts('WW'),add=x=>{J=J.concat(x.flat().map(row)).sort((a,b)=>b.d-a.d)};
+  const firstParts=await Promise.all([...A.slice(0,1),...B.slice(0,1)].map(get));if(me!=turn)return;add(firstParts);
+  loading=A.length>1||B.length>1;draw();
+  for(const f of[...A.slice(1),...B.slice(1)]){const x=await get(f);if(me!=turn)return;add([x]);draw()}
+ }catch(e){if(me!=turn)return;IDX=null;failed=!J.length}
+ loading=false;draw()}
+$('country').append(new Option('Choose your country',''));
+ISO.map(c=>[names.of(c),c]).sort((a,b)=>a[0].localeCompare(b[0],'en')).forEach(([n,c])=>$('country').append(new Option(n,c)));
+$('country').value=st.c;$('q').value=st.q;
+$('country').onchange=e=>{st.c=e.target.value;st.saved=false;shown=15;load()};
+let wait;$('q').oninput=e=>{st.q=e.target.value;shown=15;clearTimeout(wait);wait=setTimeout(draw,120)};
+FLAGS.forEach(k=>$(k).onclick=()=>{st[k]=!st[k];if(st[k]&&k=='full')st.part=false;if(st[k]&&k=='part')st.full=false;shown=15;draw()});
+$('more').onclick=()=>{shown+=15;draw()};
+load();

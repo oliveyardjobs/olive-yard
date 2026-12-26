@@ -1,0 +1,309 @@
+"""Olive Yard daily update. Reads the job sources, updates our own first-seen
+record, and writes the page's data files. Standard library only.
+
+  python engine/update.py --history history.json.gz --out site/data [--first-run]
+
+If a main source fails or far fewer jobs come back than last time, it stops with
+an error and writes nothing, so yesterday's page and record stay as they were.
+"""
+import argparse, collections, gzip, hashlib, html, json, os, re, shutil, sys, time
+import urllib.error, urllib.parse, urllib.request
+from datetime import datetime, timezone
+
+DAY = 86400
+MAX_AGE = 30          # days a listing stays on the page
+REPOST_GAP = 3        # a new listing id counts as a repost after this many days
+FORGET = 90           # drop a record this many days after we last saw the job
+CHUNK = 8000          # jobs per data file
+MAX_IDS = 40
+UA = 'OliveYardJobs/1.0 (+https://oliveyardjobs.com)'
+HOSTS = {'H': 'himalayas.app', 'J': 'jobicy.com', 'R': 'remoteok.com'}
+NAMES = {'H': 'Himalayas', 'J': 'Jobicy', 'R': 'Remote OK'}
+
+EUR = 'AL AD AT BY BE BA BG HR CY CZ DK EE FO FI FR DE GI GR HU IS IE IT XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE CH UA GB'.split()
+MEA = 'DZ AO BH BJ BW BF BI CM CV CF TD KM CD CG CI DJ EG GQ ER SZ ET GA GM GH GN GW IR IQ IL JO KE KW LB LS LR LY MG MW ML MR MU MA MZ NA NE NG OM PS QA RW SA SN SC SL SO ZA SS SD SY TZ TG TN TR UG AE YE ZM ZW'.split()
+AFR = [c for c in MEA if c not in 'BH IR IQ IL JO KW LB OM PS QA SA SY TR AE YE'.split()]
+LAT = 'AR BO BR CL CO CR CU DO EC SV GT HN MX NI PA PY PE PR UY VE'.split()
+APA = 'AF AU BD BT BN KH CN FJ HK IN ID JP KZ KG LA MO MY MV MN MM NP NZ PK PG PH SG KR LK TW TJ TH TL TM UZ VN'.split()
+ZONES = {'usa': ['US'], 'us': ['US'], 'united states': ['US'], 'uk': ['GB'], 'europe': EUR,
+         'emea': EUR + MEA, 'africa': AFR, 'middle east': [c for c in MEA if c not in AFR],
+         'latam': LAT, 'latin america': LAT, 'south america': 'AR BO BR CL CO EC GY PY PE SR UY VE'.split(),
+         'apac': APA, 'asia': [c for c in APA if c not in ('AU', 'NZ', 'FJ', 'PG')], 'north america': ['US', 'CA', 'MX']}
+WORLD = {'anywhere', 'worldwide', 'global'}
+
+
+class Stop(Exception):
+    pass
+
+
+def fetch(url, key=None, tries=8):
+    for n in range(tries):
+        h = {'User-Agent': UA, 'Accept': 'application/json'}
+        if key:
+            h['Authorization'] = 'Bearer ' + key
+        wait = min(120, 5 * 2 ** n)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=60) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 401, 403, 404):
+                raise Stop(f'{urllib.parse.urlsplit(url).netloc} answered {e.code}')
+            if e.code == 429 and (e.headers.get('Retry-After') or '').isdigit():
+                wait = int(e.headers['Retry-After']) + 1
+                if wait > 1800:
+                    raise Stop('daily request limit reached')
+        except (OSError, ValueError):
+            pass
+        time.sleep(wait)
+    raise Stop(f'no answer from {urllib.parse.urlsplit(url).netloc} after {tries} tries')
+
+
+def text(h):
+    h = re.sub(r'<(br|/p|/li|/h\d|/div)[^>]*>', '. ', h or '', flags=re.I)
+    return re.sub(r'\s+', ' ', html.unescape(re.sub('<[^>]+>', ' ', h))).strip()
+
+
+def english(b):
+    return len(re.findall(r'\b(the|and|you|with|our)\b', b, re.I)) > 25
+
+
+NO = re.compile(r"\b(no|not|never|without|don'?t|doesn'?t|won'?t|will not|free of|waive[ds]?|scams?|scammers?|fraud\w*|beware|legitimate|reimburse\w*|cover(s|ed)?|we pay|paid by (us|the company))\b|n’t", re.I)
+FEE = re.compile(r'\b(pay|payment of|requires?|submit|deposit|purchase)\b[^.]{0,40}\b(training|registration|application|starter kit|onboarding|enrol?lment) (fee|deposit)\b|\bnon-?refundable (training|registration|application|starter kit|onboarding|enrol?lment)? ?(fee|deposit)\b', re.I)
+CHAT = re.compile(r'\b(apply|contact|message|interviews?|reach)\b[^.]{0,60}\b(only|exclusively)\b[^.]{0,20}\b(whatsapp)\b|\b(whatsapp) only\b', re.I)
+VIDEO = re.compile(r'\b(record|submit|send|include|attach|upload|provide)\b[^.]{0,50}\b(video introduction|intro(ductory)? video|loom( video)?|video cover letter|short video|video resume|video of yourself)\b', re.I)
+
+
+def notes(b):
+    """Facts found in the listing text, each with the sentence that proves it."""
+    out = []
+    for s in re.split(r'(?<=[.!?])\s+', b):
+        if len(s) > 600:
+            continue
+        if FEE.search(s) and not NO.search(s): out.append(('F', s))
+        if CHAT.search(s) and not NO.search(s): out.append(('W', s))
+        if VIDEO.search(s) and re.search(r'\b(apply|applying|application|candidates?|cv|resume|shortlist\w*|cover letter)\b', s, re.I) and not re.search(r"\b(optional|rather|instead|or an?|alternatively|not required|if you('d)? (like|want)|bonus|nice to have|customers?|clients?|students?|social media)\b", s, re.I): out.append(('V', s))
+    seen = {}
+    for k, s in out:
+        seen.setdefault(k, s[:400])
+    return seen
+
+
+def money(j):
+    v = []
+    for x in (j.get('minSalary'), j.get('maxSalary')):
+        try:
+            x = float(x or 0)
+        except (TypeError, ValueError):
+            continue
+        s = f'{x:,.2f}'.rstrip('0').rstrip('.') if x < 1000 else f'{x:,.0f}'
+        if x > 0 and s not in v:
+            v.append(s)
+    if not v or not j.get('currency'):
+        return ''
+    p = {'annual': 'a year', 'hourly': 'an hour', 'monthly': 'a month', 'fortnightly': 'every two weeks', 'weekly': 'a week', 'daily': 'a day'}.get(j.get('salaryPeriod'), '')
+    return f"{j['currency']} {' to '.join(v)} {p}".strip()
+
+
+def job(src, jid, title, company, when, url, places, etype, pay, body, expires=0):
+    """places: [(code, name)], or [] for worldwide, or (label, [codes]) for a region."""
+    title, company = text(title), text(company)
+    if not title or not company or not english(body):
+        return None
+    u = urllib.parse.urlsplit(url.strip())
+    host = u.netloc.lower().removeprefix('www.')
+    if u.scheme != 'https' or host != HOSTS[src]:
+        return None
+    if isinstance(places, tuple):
+        label, codes = places
+    else:
+        codes = sorted({c for c, _ in places})
+        label = 'Worldwide' if not codes else ', '.join(sorted(n for _, n in places)) if len(codes) < 4 else f'{len(codes)} countries'
+    return dict(s=src, id=str(jid), t=title[:160], c=company[:90], d=int(when), u=urllib.parse.urlunsplit(u._replace(netloc=host)),
+                w=label, z=codes, e=etype, p=pay, x=int(expires or 0), n=notes(body))
+
+
+def himalayas(key, codes, limit=None, pace=1.02):
+    cur, n, total = None, 0, None
+    while True:
+        t = time.time()
+        d = fetch('https://himalayas.app/jobs/api?limit=20' + (f'&cursor={urllib.parse.quote(cur)}' if cur else ''), key)
+        total = total or d.get('totalCount')
+        for j in d['jobs']:
+            pl = []
+            for l in j.get('locationRestrictions') or []:
+                if isinstance(l, dict):
+                    codes[l['name'].lower()] = l['alpha2']; pl.append((l['alpha2'], l['name']))
+                else:
+                    pl.append((codes.get(l.lower()), l))
+            if any(c is None for c, _ in pl):
+                raise Stop('Himalayas sent a country name we do not know: ' + str([x for c, x in pl if not c]))
+            yield job('H', j['guid'], j['title'], j['companyName'], j['pubDate'], j['applicationLink'], pl, j.get('employmentType') or '', money(j), text(j['description']), j.get('expiryDate'))
+        n += 1
+        cur = d.get('nextCursor')
+        if n % 500 == 0:
+            print(f'  Himalayas: {n * 20:,} of {total:,}', flush=True)
+        if not cur or (limit and n >= limit):
+            break
+        time.sleep(max(0, pace - (time.time() - t)))
+    if not limit and total and n * 20 < total * .9:
+        raise Stop(f'Himalayas ended early: {n * 20:,} of {total:,}')
+
+
+def region(s, codes):
+    z, world = [], False
+    s = re.sub(r'\s+', ' ', s.replace(' Only', '')).strip()
+    for p in re.split(r',| or | and |/', s):
+        p = p.strip().lower()
+        if p in WORLD: world = True
+        elif p in ZONES: z += ZONES[p]
+        elif p in codes: z.append(codes[p])
+        elif p: return None          # unknown place: leave the job out, never guess
+    return [] if world else (s, sorted(set(z))) if z else None
+
+
+def jobicy(codes):
+    cur, old = None, time.time() - (MAX_AGE + 1) * DAY
+    for _ in range(100):
+        d = fetch('https://jobicy.com/api/jobs?count=100' + (f'&cursor={urllib.parse.quote(cur)}' if cur else ''))
+        for j in d['jobs']:
+            w, r = datetime.fromisoformat(j['pubDate']).timestamp(), region(j['jobGeo'], codes)
+            if r is not None and w > old:
+                yield job('J', j['id'], j['jobTitle'], j['companyName'], w, j['url'], r, ', '.join(j['jobType']).replace('-Time', ' Time'), '', text(j['jobDescription']), datetime.fromisoformat(j['expiryDate']).timestamp() if j.get('expiryDate') else 0)
+        cur = d.get('nextCursor')
+        if not cur or not d.get('hasMore'): break
+        time.sleep(1.2)
+
+
+def remoteok(codes):
+    for j in fetch('https://remoteok.com/api')[1:]:
+        r = region(j.get('location') or '', codes)
+        if r is not None:
+            yield job('R', j['id'], j['position'], j['company'], int(j['epoch']), j['url'], r, '', '', text(j['description']))
+
+
+def norm(x):
+    return ' '.join(re.findall(r'\w+', re.sub(r'\b(inc|llc|ltd|gmbh)\b\.?', '', x.lower())))
+
+
+def digest(x, n=14):
+    return hashlib.sha256(x.encode()).hexdigest()[:n]
+
+
+def record(jobs, H, now, first_run):
+    """Update our own record. Entry: [first day, last seen, exact?, reposts, last repost day, {source: [last new id day, [ids]]}]"""
+    today, K = int(now // DAY), H['keys']
+    groups = collections.defaultdict(list)
+    for j in jobs:
+        groups[digest(norm(j['c']) + '|' + norm(j['t']) + '|' + ','.join(j['z']))].append(j)
+    for k, g in groups.items():
+        # A Himalayas date is its last update, so it only proves "at least this old".
+        first = min(int(j['d'] // DAY) for j in g)
+        e = K.get(k)
+        if e is None:
+            exact = int(not first_run or any(j['s'] != 'H' for j in g))
+            e = K[k] = [min(first, today), today, exact, 0, 0, {}]
+        e[0], e[1] = min(e[0], first), today
+        for s in {j['s'] for j in g}:
+            ids = sorted({digest(j['id'], 8) for j in g if j['s'] == s})
+            m = e[5].get(s)
+            if m is None:
+                e[5][s] = [today, ids[:MAX_IDS]]
+                continue
+            new = [i for i in ids if i not in m[1]]
+            if new and len(m[1]) < MAX_IDS:
+                if today - m[0] >= REPOST_GAP:
+                    e[3] += 1; e[4] = today
+                m[0] = today; m[1] = (m[1] + new)[:MAX_IDS]
+    H['keys'] = {k: e for k, e in K.items() if today - e[1] <= FORGET}
+    H['day'], H['runs'] = today, H.get('runs', 0) + 1
+    return groups
+
+
+def build(groups, H, now):
+    """One row per job. Returns {country code or 'WW': [rows, newest first]} and the evidence for every note."""
+    today, out, seen, evidence = int(now // DAY), collections.defaultdict(list), collections.defaultdict(set), []
+    order = {'H': 0, 'J': 1, 'R': 2}
+    cards = []
+    for k, g in groups.items():
+        first, _, exact, reposts, last, _ = H['keys'][k]
+        g = [j for j in g if not j['x'] or j['x'] > now]
+        if not g or not (today - first <= MAX_AGE or (reposts and today - last <= MAX_AGE)):
+            continue
+        j = min(g, key=lambda j: (order[j['s']], -j['d']))
+        found = {}
+        for x in g: found.update(x['n'])
+        for n, s in found.items(): evidence.append(dict(note=n, sentence=s, job=j['t'], company=j['c'], link=j['u'], day=today))
+        row = [j['t'], j['c'], last if reposts else first, exact, j['w'], j['u'].split('/', 3)[3], j['e'], j['p'], j['s'], j['x'] // DAY, reposts, first, ''.join(sorted(found))]
+        cards.append((j, row))
+    cards.sort(key=lambda c: (-c[1][2], -c[0]['d'], c[1][1], c[1][0]))
+    for world in (True, False):
+        for j, row in cards:
+            if (not j['z']) != world: continue
+            same = norm(j['c']) + '|' + norm(j['t'])
+            if same in seen['WW']: continue
+            for c in j['z'] or ['WW']:
+                if same not in seen[c]:
+                    seen[c].add(same); out[c].append(row)
+    return out, evidence
+
+
+def write(out, folder, now, counts, trial=False):
+    tmp = folder + '.new'
+    shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    idx = dict(updated=int(now), places={}, sources=counts, trial=bool(trial))
+    for c, rows in out.items():
+        parts = [rows[i:i + CHUNK] for i in range(0, len(rows), CHUNK)]
+        idx['places'][c] = [len(rows), len(parts)]
+        for i, p in enumerate(parts):
+            with open(f'{tmp}/{c}-{i}.json', 'w', encoding='utf-8') as f:
+                json.dump(p, f, ensure_ascii=False, separators=(',', ':'))
+    with open(f'{tmp}/index.json', 'w') as f:
+        json.dump(idx, f, separators=(',', ':'))
+    big = max(os.path.getsize(f'{tmp}/{f}') for f in os.listdir(tmp))
+    if big > 20e6: raise Stop(f'a data file is too large: {big:,}')
+    shutil.rmtree(folder, ignore_errors=True); os.replace(tmp, folder)
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument('--history', required=True); a.add_argument('--out', required=True)
+    a.add_argument('--evidence', default='evidence.json'); a.add_argument('--first-run', action='store_true')
+    a.add_argument('--trial-pages', type=int, help='read only this many Himalayas pages (testing)')
+    o = a.parse_args()
+    if os.path.exists(o.history):
+        with gzip.open(o.history, 'rt') as f: H = json.load(f)
+        first = False
+    elif o.first_run:
+        H, first = dict(keys={}, counts={}), True
+    else:
+        raise Stop('our record is missing. Not starting a new one by accident.')
+    codes = json.load(open(os.path.join(os.path.dirname(__file__), 'countries.json')))
+    now, jobs, counts = time.time(), [], {}
+    for s, src in (('H', himalayas(os.environ.get('HIMALAYAS_KEY'), codes, o.trial_pages)), ('J', jobicy(codes)), ('R', remoteok(codes))):
+        got = []
+        try:
+            for j in src:
+                if j: got.append(j)
+        except Stop as e:
+            if s == 'H': raise
+            print(f'::warning::{NAMES[s]} skipped today: {e}'); got = []
+        jobs += got; counts[s] = len(got)
+        print(f'{NAMES[s]}: {len(got):,} jobs', flush=True)
+    was = H.get('counts', {}).get('H', 0)
+    if counts['H'] < was * .6 and not o.trial_pages:
+        raise Stop(f"only {counts['H']:,} Himalayas jobs, last time {was:,}")
+    groups = record(jobs, H, now, first)
+    H['counts'] = counts
+    out, ev = build(groups, H, now)
+    write(out, o.out, now, counts, o.trial_pages)
+    with gzip.open(o.history + '.tmp', 'wt') as f: json.dump(H, f, separators=(',', ':'))
+    os.replace(o.history + '.tmp', o.history)
+    json.dump(ev, open(o.evidence, 'w'), ensure_ascii=False, indent=1)
+    print(f"{len({r[5] for v in out.values() for r in v}):,} jobs on the page, {len(out)} places, {len(ev)} notes, record holds {len(H['keys']):,} jobs")
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Stop as e:
+        print(f'::error::Update stopped, nothing was changed: {e}'); sys.exit(1)

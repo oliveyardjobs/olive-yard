@@ -1,0 +1,62 @@
+name: Daily update
+on:
+  schedule:
+    - cron: "17 3 * * *"        # every day at 03:17 UTC
+  workflow_dispatch:
+    inputs:
+      first_run:
+        description: "Very first run only: start our record of jobs"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: { group: daily, cancel-in-progress: false }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - name: Check the page rules
+        run: python engine/test.py
+      - name: Get our record of jobs
+        run: |
+          set +e; git ls-remote --exit-code --heads origin history; code=$?; set -e
+          if [ $code -eq 0 ]; then
+            git fetch --depth 1 origin history
+            git show FETCH_HEAD:history.json.gz > history.json.gz
+          elif [ $code -ne 2 ]; then
+            echo "::error::Could not reach our record"; exit 1
+          fi
+      - name: Read the jobs
+        env:
+          HIMALAYAS_KEY: ${{ secrets.HIMALAYAS_KEY }}
+        run: python -u engine/update.py --history history.json.gz --out site/data ${{ inputs.first_run && '--first-run' || '' }}
+      - name: Save our record of jobs (coded keys and dates only, no job details)
+        run: |
+          rm -rf /tmp/h && mkdir /tmp/h && cp history.json.gz /tmp/h && cd /tmp/h
+          git init -q -b history
+          git -c user.name=olive-yard -c user.email=actions@users.noreply.github.com add . 
+          git -c user.name=olive-yard -c user.email=actions@users.noreply.github.com commit -qm "Job record $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" history
+      - name: Keep the sentence behind each note
+        uses: actions/upload-artifact@v7
+        with: { name: notes, path: evidence.json, retention-days: 90 }
+      - uses: actions/setup-node@v7
+        if: vars.PUBLISH == 'yes'
+        with: { node-version: "24" }
+      - name: Send the page to Cloudflare
+        if: vars.PUBLISH == 'yes'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.177.0 deploy
+      - name: Monthly note, so GitHub does not pause the daily run
+        run: |
+          if [ "$(date -u +%d)" = "01" ] || [ ! -f last-run.txt ]; then
+            date -u +%F > last-run.txt
+            git config user.name olive-yard; git config user.email actions@users.noreply.github.com
+            git add last-run.txt; git commit -qm "Still running" || exit 0; git push -q
+          fi

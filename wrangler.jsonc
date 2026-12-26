@@ -1,0 +1,6 @@
+{
+  // Cloudflare: a plain static site, no code runs per visit.
+  "name": "olive-yard",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site" }
+}
