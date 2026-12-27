@@ -1,5 +1,5 @@
 name: Cloudflare check
-# Sends the page, without any jobs, to test the connection. It opens no web address.
+# Sends the page, without any jobs, to test the connection. Then it checks that strangers are stopped by the sign-in.
 on: workflow_dispatch
 permissions:
   contents: read
@@ -13,7 +13,6 @@ jobs:
         with: { node-version: "24" }
       - name: Make sure the page stays private
         run: |
-          grep -q '"workers_dev": false' wrangler.jsonc
           grep -q '"preview_urls": false' wrangler.jsonc
           ! grep -qE '"(routes?|custom_domain)"' wrangler.jsonc
       - name: Send the page to Cloudflare
@@ -21,4 +20,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
-        run: npx --yes wrangler@4.177.0 deploy
+        run: |
+          engine/private_check.sh mask
+          npx --yes wrangler@4.177.0 deploy
+          engine/private_check.sh
