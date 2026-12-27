@@ -74,3 +74,4 @@ article.app{display:block;padding:26px 0}article.app h2{margin:0}article.app .ch
 .tx{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--note);border-radius:8px;padding:16px;font:16px/1.55 Figtree,system-ui,sans-serif;margin:12px 0}
 .doc .q{font:600 25px/1.25 "Familjen Grotesk",sans-serif;margin:4px 0 8px}.time{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}#vid{width:100%;max-height:60vh;border-radius:8px;background:#1d2010}.sv.on{background:var(--go);color:var(--on);border-color:var(--go)}
 fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:600;padding:0;margin-bottom:6px}.doc fieldset label{display:flex;gap:10px;align-items:center;min-height:40px;font-weight:400;font-size:16px}.doc fieldset input{width:20px;height:20px;min-height:0;margin:0;accent-color:#454c22}
+.doc h3{font-size:18px;margin:22px 0 8px}.doc .exp h3,.doc .ck h3{font-size:16px;margin:0 0 6px}
