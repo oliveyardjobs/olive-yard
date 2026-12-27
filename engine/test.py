@@ -37,7 +37,8 @@ ok('FR' not in run(new(), 0, [J('a', -31)], True), 'already over 30 days on the 
 H = new(); run(H, 0, [J('a', -40)], True); ok('FR' not in run(H, 1, [J('a', 1)]), 'an old listing refreshed later does not come back as new')
 H = new(); run(H, 0, [J('a', 0)], True); run(H, 91, [J('b', 91, t='X')]); ok(len(H['keys']) == 1, 'records are forgotten 90 days after we last saw the job')
 for t, w in (('You must pay a $50 training fee before starting.', 'F'), ('We never ask you to pay a training fee.', ''), ('We cover the application fee.', ''),
-             ('Contact us only on WhatsApp.', 'W'), ('Support customers by chat, email and WhatsApp.', ''), ('Please record a short video to apply.', 'V'), ('If you would rather skip the cover letter, send a Loom about your work.', ''), ('You will record a short video for customers each week.', ''), ('A video introduction is optional, send it if you like.', '')):
+             ('Contact us only on WhatsApp.', 'W'), ('Support customers by chat, email and WhatsApp.', ''), ('Please record a short video to apply.', 'V'), ('If you would rather skip the cover letter, send a Loom about your work.', ''), ('You will record a short video for customers each week.', ''), ('Submit your CV and an audio or video introduction, or a short video of yourself.', ''), ('Submit your resume along with a short note (or loom) about a campaign.', ''),
+             ('Selected candidates record a short video introduction.', ''), ('Please apply with your resume and include your Loom or YouTube video link in your application.', 'V'), ('A video introduction is optional, send it if you like.', '')):
     ok(''.join(sorted(U.notes(t))) == w, f'note check: {t}')
 ok(U.region('Europe', {})[1].count('FR') == 1 and U.region('Narnia', {}) is None, 'regions become countries; unknown places are left out')
 ok(J('a', 0, src='H') and U.job('H', 1, 'a', 'b', 0, 'https://evil.example/x', [], '', '', W) is None, 'links must go to the source site')

@@ -73,6 +73,13 @@ CHAT = re.compile(r'\b(apply|contact|message|interviews?|reach)\b[^.]{0,60}\b(on
 VIDEO = re.compile(r'\b(record|submit|send|include|attach|upload|provide)\b[^.]{0,50}\b(video introduction|intro(ductory)? video|loom( video)?|video cover letter|short video|video resume|video of yourself)\b', re.I)
 
 
+# A video that is only one of several choices, or only asked of some people later, gets no note.
+CHOICE = re.compile(r"\b(audio|voice|call recording) or\b|\bor (a |an )?(links? to|call recording|loom|audio|voice)\b|\b(selected|qualified|shortlisted) candidates\b|\bshortlisted\b|\bcandidates who meet\b|\bmay be (contacted|asked)\b|\[", re.I)
+# Sentences that come close to the fee and WhatsApp rules but get no note. Kept for our own review, without company names.
+NEAR = re.compile(r"\b(training|registration|application|starter kit|onboarding|enrol?lment|processing|visa) (fees?|deposit)\b|\b(apply|applications?|contact|message|cv|resume|recruiter)\b[^.]{0,80}\b(whatsapp|telegram)\b|\b(whatsapp|telegram)\b[^.]{0,80}\b(apply|applications?|cv|resume|recruiter)\b", re.I)
+near = collections.Counter()
+
+
 def notes(b):
     """Facts found in the listing text, each with the sentence that proves it."""
     out = []
@@ -81,7 +88,9 @@ def notes(b):
             continue
         if FEE.search(s) and not NO.search(s): out.append(('F', s))
         if CHAT.search(s) and not NO.search(s): out.append(('W', s))
-        if VIDEO.search(s) and re.search(r'\b(apply|applying|application|candidates?|cv|resume|shortlist\w*|cover letter)\b', s, re.I) and not re.search(r"\b(optional|rather|instead|or an?|alternatively|not required|if you('d)? (like|want)|bonus|nice to have|customers?|clients?|students?|social media)\b", s, re.I): out.append(('V', s))
+        if VIDEO.search(s) and not CHOICE.search(s) and re.search(r'\b(apply|applying|application|candidates?|cv|resume|shortlist\w*|cover letter)\b', s, re.I) and not re.search(r"\b(optional|rather|instead|or an?|alternatively|not required|if you('d)? (like|want)|bonus|nice to have|customers?|clients?|students?|social media)\b", s, re.I): out.append(('V', s))
+    for s in re.split(r'(?<=[.!?])\s+', b) if not any(k in 'FW' for k, _ in out) else []:
+        if len(s) <= 600 and NEAR.search(s): near[s[:300]] += 1
     seen = {}
     for k, s in out:
         seen.setdefault(k, s[:400])
@@ -298,7 +307,7 @@ def main():
     write(out, o.out, now, counts, o.trial_pages)
     with gzip.open(o.history + '.tmp', 'wt') as f: json.dump(H, f, separators=(',', ':'))
     os.replace(o.history + '.tmp', o.history)
-    json.dump(ev, open(o.evidence, 'w'), ensure_ascii=False, indent=1)
+    json.dump(dict(notes=ev, near=near.most_common(400)), open(o.evidence, 'w'), ensure_ascii=False, indent=1)
     print(f"{len({r[5] for v in out.values() for r in v}):,} jobs on the page, {len(out)} places, {len(ev)} notes, record holds {len(H['keys']):,} jobs")
 
 
