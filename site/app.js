@@ -4,10 +4,10 @@ const $=i=>document.getElementById(i),DAY=86400,today=Math.floor(Date.now()/1e3/
 const names=new Intl.DisplayNames(['en'],{type:'region'}),SRC={H:['Himalayas','https://himalayas.app/'],J:['Jobicy','https://jobicy.com/'],R:['Remote OK','https://remoteok.com/']};
 const THE=new Set('US GB PH NL AE DO BS MV KM MH SB SC TC VG VI KY FK CF GM CG CD CZ IM'.split(' ')),place=c=>(THE.has(c)?'the ':'')+names.of(c);
 const REGION=new Set(['europe','emea','africa','middle east','latam','latin america','south america','north america','apac','asia']);
-const FLAGS=['full','part','many','fresh','pay','saved'];
+const FLAGS=['full','part','many','fresh','pay'];
 let st={c:'',q:'',full:false,part:false,many:false,fresh:false,pay:false,saved:false},sv={},shown=15,J=[],IDX=null,turn=0,loading=false,failed=false;
 try{Object.assign(st,JSON.parse(localStorage.getItem('oy-view')||'{}'));sv=JSON.parse(localStorage.getItem('oy-saved')||'{}')}catch(e){}
-if(!ISO.includes(st.c))st.c='';
+if(!ISO.includes(st.c))st.c='';st.saved=false;
 const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const row=r=>({t:r[0],c:r[1],d:r[2],exact:r[3],w:r[4],u:SRC[r[8]][1]+r[5],e:r[6],p:r[7],s:r[8],x:r[9],rep:r[10],first:r[11],n:r[12]});
@@ -37,8 +37,8 @@ function card(j){
  if(b)g.append(el('b','',b),j.rep?' ':', ');g.append(b?t[0].toLowerCase()+t.slice(1):t);f.append(g,el('span','',where(j)));
  if(j.e)f.append(el('span','',j.e.replace(/(Full|Part) Time/g,'$1-time')));if(j.p)f.append(el('span','',j.p));L.append(f);
  const r=el('div','act'),k=el('a','go','See job on '+SRC[j.s][0]);k.href=j.u;k.target='_blank';k.rel='noopener';
- const s=el('button','sv',sv[j.u]?'Saved':'Save');s.setAttribute('aria-pressed',!!sv[j.u]);s.setAttribute('aria-label',(sv[j.u]?'Remove from saved: ':'Save: ')+j.t);
- s.onclick=()=>{if(sv[j.u])delete sv[j.u];else sv[j.u]=j;keep('oy-saved',sv);draw()};r.append(k,s);a.append(L,r);
+ const s=el('button','sv',sv[j.u]?(sv[j.u].st||'Saved'):'Save');s.setAttribute('aria-pressed',!!sv[j.u]);s.setAttribute('aria-label',(sv[j.u]?'Remove from saved: ':'Save: ')+j.t);
+ s.onclick=()=>{const o=sv[j.u];if(o&&((o.st&&o.st!='Saved')||o.no||o.fu)){location.href='applications.html';return}if(o)delete sv[j.u];else{const d=new Date();sv[j.u]={...j,st:'Saved',on:{Saved:new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}}}keep('oy-saved',sv);draw()};r.append(k,s);a.append(L,r);
  const n=checks(j);
  if(n.length){const c=el('div','ck big'),u=el('ul');c.append(el('h3','','Check before you apply'));n.forEach(x=>u.append(el('li','',x)));c.append(u);a.append(c)}
  a.append(el('p','ck f','Found on a job board. Confirm on the company site.'));
