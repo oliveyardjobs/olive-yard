@@ -20,9 +20,10 @@ function where(j){
  return 'Remote, '+(k=='one'?'only for people in ':'open to ')+j.w.replace('LATAM','Latin America').replace('EMEA','Europe, Middle East and Africa').replace('APAC','Asia-Pacific').replace(/\bUSA?\b|United States/,'the US').replace(/\bUK\b|United Kingdom/,'the UK').replace(/^(Philippines|Netherlands|United Arab Emirates|Dominican Republic)/,'the $1')}
 function age(j){
  const n=Math.max(0,today-j.d),ago=n<1?'today':n==1?'yesterday':n+' days ago';
+ const on=`, ${date(j.d)}`;
  if(j.rep)return['Reposted',ago+`, first seen ${date(j.first)}`];
- if(!j.exact)return n<1?['','Updated today']:[n>10?'Late':'',`Open for at least ${n} ${n==1?'day':'days'}`];
- return[n<=10?'Fresh':'Late',(j.s=='H'?'First seen ':'Posted ')+ago]}
+ if(!j.exact)return n<1?['','Updated today'+on]:[n>10?'Late':'',`Open for at least ${n} ${n==1?'day':'days'}, since ${date(j.d)} or earlier`];
+ return[n<=10?'Fresh':'Late',(j.s=='H'?'First seen ':'Posted ')+ago+on]}
 function checks(j){
  const n=[];
  if(j.rep>1)n.push(`First seen ${date(j.first)}. Reposted ${j.rep} times.`);
