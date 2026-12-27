@@ -22,8 +22,9 @@ function card(u,j){
  const t=el('div','tools'),k=el('a','go','See job on '+(site(u)||['',''])[1]);k.href=u;k.target='_blank';k.rel='noopener';
  const c=el('button','sv','Add to my calendar');c.onclick=()=>calendar(j);
  const m=el('a','sv','Messages to copy');m.href='messages.html#'+MSG[s];m.onclick=()=>{try{localStorage.setItem('oy-msg',JSON.stringify({t:j.t,c:j.c}))}catch(e){}};
+ const p=el('a','sv','Practice for this job');p.href='practice.html';p.onclick=()=>{try{localStorage.setItem('oy-practice',JSON.stringify({t:j.t,c:j.c}))}catch(e){}};
  const x=el('button','sv','Remove');x.setAttribute('aria-label','Remove '+j.t);x.onclick=()=>{if(x.dataset.sure){delete sv[u];keep();draw();$('count').focus?.()}else{x.dataset.sure=1;x.textContent='Remove it?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Remove'},4000)}};
- t.append(k,c,m,x);a.append(t);return a}
+ t.append(k,c,p,m,x);a.append(t);return a}
 function draw(u,step){
  const L=Object.entries(sv).filter(([k,j])=>j&&site(k)),o=j=>-Math.max(0,STEPS.indexOf(j.st));
  L.sort((a,b)=>o(a[1])-o(b[1])||String(b[1].on?.[b[1].st]||'').localeCompare(String(a[1].on?.[a[1].st]||'')));
