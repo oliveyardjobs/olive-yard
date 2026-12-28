@@ -28,6 +28,7 @@ function checks(j){
  const n=[];
  if(j.rep>1)n.push(`First seen ${date(j.first)}${j.exact?'':' or earlier'}. Reposted ${j.rep} times.`);
  if(j.n.includes('F'))n.push('This listing mentions a fee.');
+ if(j.n.includes('P'))n.push('This listing mentions a deposit.');
  if(j.n.includes('W'))n.push('Contact is only through WhatsApp.');
  if(j.n.includes('U'))n.push(['Contact is only through Telegram.','telegram']);
  if(j.n.includes('T'))n.push(['The recruiter writes mainly through Telegram.','telegram']);

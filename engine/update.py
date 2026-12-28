@@ -82,6 +82,8 @@ NEAR = re.compile(r"\b(training|registration|application|starter kit|onboarding|
 COSTS = re.compile(r"\b(you|candidates?|applicants?|contractors?)\b[^.]{0,40}\b(pay|cover|purchase|buy|responsible for|at your own (cost|expense))\b[^.]{0,50}\b(background checks?|equipment|laptop|software|certifications?|training|starter kit|visa|licen[cs]es?|registration|uniform)\b|\b(security|refundable) deposit\b", re.I)
 FEE2 = re.compile(r'(?:[$€£]\s?\d[\d,.]*|\b\d[\d,.]* ?(?:dollars|euros|usd|eur|pounds))[^.]{0,20}\b(training|registration|application|starter kit|onboarding|enrol?lment|background check) (fee|deposit)\b|\b(training|registration|application|starter kit|onboarding|enrol?lment|background check) (fee|deposit) of [^.]{0,6}\d', re.I)
 OTHERS = re.compile(r'\b(customers?|clients?|tenants?|residents?|students?|patients?|users?|community|players|leads|members|properties|collect\w*|commission|scholarship)\b', re.I)
+DEPOSIT = re.compile(r'(?:[$€£]\s?\d[\d,.]*|\b\d[\d,.]* ?(?:dollars|euros|usd|eur|pounds))\s+(refundable|non-?refundable|security) deposit\b', re.I)
+RENT = re.compile(r'\b(tenants?|residents?|rent\w*|leas\w*|move-(in|out)|bookings?|customers?|clients?|properties|property|guests?|collect\w*)\b', re.I)
 HIRING = re.compile(r'\b(recruit\w*|hiring|applicants?|candidates?|applications?|apply|interviews?|resume|cv)\b', re.I)
 TG_ONLY = re.compile(r'\b(apply|contact\w*|communicat\w*|message|interviews?|reach)\b[^.]{0,60}\b(only|exclusively|solely)\b[^.]{0,30}\btelegram\b|\btelegram only\b', re.I)
 TG_MAIN = re.compile(r'\b(primarily|mainly|mostly)\b[^.]{0,40}\btelegram\b', re.I)
@@ -89,7 +91,7 @@ MONTHS = 'january february march april may june july august september october no
 MON = r'(?P<m>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?'
 DATE = re.compile(rf'\b(?:{MON} (?P<d>\d{{1,2}})(?:st|nd|rd|th)?|(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?(?: of)? {MON.replace("<m>", "<m2>")})\b(?:,? (?P<y>20\d\d)\b)?', re.I)
 UNTIL = re.compile(r'\b(apply|applications?|cv|resume|deadline to apply|application deadline)\b[^.]{0,120}\b(by|before|until|no later than|deadline( is)?:?|clos(es?|ing)( date)?( on| is)?:?|due)\s+(the |end of |midnight |(mon|tues|wednes|thurs|fri|satur|sun)day,? )*$|\b(application deadline|deadline to apply|deadline for applications|closing date( for applications)?|apply by|apply before)( is)?:?\s*(the |(mon|tues|wednes|thurs|fri|satur|sun)day,? )*$', re.I)
-SOFT = re.compile(r'\b(priority|preference|prioriti[sz]ed?|review(ed|ing)?|rolling|after|extended|start(s|ing)?|cohort|semester|benefits?|enrol\w*|taxe?s?|clients?|customers?|students?|grants?|visa|or until|until filled|graduat\w*|not before|anticipated|at least)\b', re.I)
+SOFT = re.compile(r'\b(priority|preference|prioriti[sz]ed?|review(ed|ing)?|rolling|after|extended|start(s|ing)?|cohort|semester|benefits?|enrol\w*|taxe?s?|clients?|customers?|students?|grants?|visa|or until|until filled|graduat\w*|not before|anticipated|at least|may (change|be extended)|subject to change|intended|expected|initial|consideration)\b', re.I)
 
 
 def deadline(s, now):
@@ -123,6 +125,7 @@ def notes(b, now=None):
         if len(s) > 600:
             continue
         if (FEE.search(s) or FEE2.search(s)) and not NO.search(s) and not OTHERS.search(s): out.append(('F', s))
+        if DEPOSIT.search(s) and not NO.search(s) and not RENT.search(s): out.append(('P', s))
         if CHAT.search(s) and not NO.search(s): out.append(('W', s))
         if 'elegram' in s and not NO.search(s) and not OTHERS.search(s):
             if TG_ONLY.search(s): out.append(('U', s))
@@ -130,7 +133,7 @@ def notes(b, now=None):
         d = deadline(s, now)
         if d: out.append((d, s))
         if VIDEO.search(s) and not CHOICE.search(s) and re.search(r'\b(apply|applying|application|candidates?|cv|resume|shortlist\w*|cover letter)\b', s, re.I) and not re.search(r"\b(optional|rather|instead|or an?|alternatively|not required|if you('d)? (like|want)|bonus|nice to have|customers?|clients?|students?|social media)\b", s, re.I): out.append(('V', s))
-    if not any(k in 'FWTU' for k, _ in out):
+    if not any(k in 'FPWTU' for k, _ in out):
         for s in every:
             m = NEAR.search(s) or COSTS.search(s)
             if m: near[(s if len(s) <= 600 else s[max(0, m.start() - 150):m.end() + 150])[:300]] += 1
@@ -368,6 +371,7 @@ def main():
     kinds = collections.Counter(re.sub(r'\d', '', x['note']).upper() for x in ev); print('Notes by kind:', dict(kinds))
     for (n, s), c in collections.Counter((x['note'], x['sentence']) for x in ev if x['note'] != 'V').most_common(300): print(f'NOTE {n} x{c} | {s}')
     for s, c in near.most_common(500): print(f'NEAR x{c} | {s}')
+    print('Jobs by place:', {c: len(out.get(c, [])) + (len(out.get('WW', [])) if c != 'WW' else 0) for c in ('WW', 'US', 'GB', 'CA', 'FR', 'ES', 'DE', 'MX', 'IN', 'PH')})
     print(f"{len({r[5] for v in out.values() for r in v}):,} jobs on the page, {len(out)} places, {len(ev)} notes, record holds {len(H['keys']):,} jobs")
 
 
