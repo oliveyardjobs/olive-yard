@@ -39,6 +39,7 @@ function card(j){
  const r=el('div','act'),k=el('a','go','See job on '+SRC[j.s][0]);k.href=j.u;k.target='_blank';k.rel='noopener';
  const s=el('button','sv',sv[j.u]?(sv[j.u].st||'Saved'):'Save');s.setAttribute('aria-pressed',!!sv[j.u]);s.setAttribute('aria-label',(sv[j.u]?'Remove from saved: ':'Save: ')+j.t);
  s.onclick=()=>{const o=sv[j.u];if(o&&((o.st&&o.st!='Saved')||o.no||o.fu)){location.href='applications.html';return}if(o)delete sv[j.u];else{const d=new Date();sv[j.u]={...j,st:'Saved',on:{Saved:new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}}}keep('oy-saved',sv);draw()};r.append(k,s);a.append(L,r);
+ if(sv[j.u]){const p=el('p','ck f'),l=el('a','','My applications');l.href='applications.html';p.append(el('span','','Saved. Follow it in '),l);p.firstChild.append(' ');a.append(p)}
  const n=checks(j);
  if(n.length){const c=el('div','ck big'),u=el('ul');c.append(el('h3','','Check before you apply'));n.forEach(x=>u.append(el('li','',x)));c.append(u);a.append(c)}
  a.append(el('p','ck f','Found on a job board. Confirm on the company site.'));
