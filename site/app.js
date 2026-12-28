@@ -21,14 +21,17 @@ function where(j){
 function age(j){
  const n=Math.max(0,today-j.d),ago=n<1?'today':n==1?'yesterday':n+' days ago';
  const on=`, ${date(j.d)}`;
- if(j.rep)return['Reposted',ago+`, first seen ${date(j.first)}`];
+ if(j.rep)return['Reposted',ago+`, first seen ${date(j.first)}${j.exact?'':' or earlier'}`];
  if(!j.exact)return n<1?['','Updated today'+on]:[n>10?'Late':'',`Open for at least ${n} ${n==1?'day':'days'}, since ${date(j.d)} or earlier`];
  return[n<=10?'Fresh':'Late',(j.s=='H'?'First seen ':'Posted ')+ago+on]}
 function checks(j){
  const n=[];
- if(j.rep>1)n.push(`First seen ${date(j.first)}. Reposted ${j.rep} times.`);
+ if(j.rep>1)n.push(`First seen ${date(j.first)}${j.exact?'':' or earlier'}. Reposted ${j.rep} times.`);
  if(j.n.includes('F'))n.push('This listing mentions a fee.');
  if(j.n.includes('W'))n.push('Contact is only through WhatsApp.');
+ if(j.n.includes('U'))n.push(['Contact is only through Telegram.','telegram']);
+ if(j.n.includes('T'))n.push(['The recruiter writes mainly through Telegram.','telegram']);
+ for(const m of j.n.matchAll(/D(\d{4})(\d\d)(\d\d)|d(\d\d)(\d\d)/g)){const d=new Date(Date.UTC(+m[1]||2024,(m[2]||m[4])-1,+(m[3]||m[5])));n.push(`The listing says to apply by ${d.toLocaleDateString('en',{month:'long',day:'numeric',year:m[1]?'numeric':undefined,timeZone:'UTC'})}.`)}
  if(j.n.includes('V'))n.push('This application asks for: a video.');
  return n}
 function card(j){
@@ -41,7 +44,7 @@ function card(j){
  s.onclick=()=>{const o=sv[j.u];if(o&&((o.st&&o.st!='Saved')||o.no||o.fu)){location.href='applications.html';return}if(o)delete sv[j.u];else{const d=new Date();sv[j.u]={...j,st:'Saved',on:{Saved:new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}}}keep('oy-saved',sv);draw()};r.append(k,s);a.append(L,r);
  if(sv[j.u]){const p=el('p','ck f'),l=el('a','','My applications');l.href='applications.html';p.append(el('span','','Saved. Follow it in '),l);p.firstChild.append(' ');a.append(p)}
  const n=checks(j);
- if(n.length){const c=el('div','ck big'),u=el('ul');c.append(el('h3','','Check before you apply'));n.forEach(x=>u.append(el('li','',x)));c.append(u);a.append(c)}
+ if(n.length){const c=el('div','ck big'),u=el('ul');c.append(el('h3','','Check before you apply'));n.forEach(x=>{const l=el('li','',Array.isArray(x)?x[0]+' ':x);if(Array.isArray(x)){const k=el('a','','Why we show this');k.href='check.html#'+x[1];l.append(k)}u.append(l)});c.append(u);a.append(c)}
  a.append(el('p','ck f','Found on a job board. Confirm on the company site.'));
  return a}
 function draw(){

@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 DAY = 86400
 MAX_AGE = 30          # days a listing stays on the page
 REPOST_GAP = 3        # a new listing id counts as a repost after this many days
+START = 20813         # Dec 26, 2026, the first day of our record
 FORGET = 90           # drop a record this many days after we last saw the job
 CHUNK = 8000          # jobs per data file
 MAX_IDS = 40
@@ -77,20 +78,62 @@ VIDEO = re.compile(r'\b(record|submit|send|include|attach|upload|provide)\b[^.]{
 CHOICE = re.compile(r"\b(audio|voice|call recording) or\b|\bor (a |an )?(links? to|call recording|loom|audio|voice)\b|\b(selected|qualified|shortlisted) candidates\b|\bshortlisted\b|\bcandidates who meet\b|\bmay be (contacted|asked)\b|\[", re.I)
 # Sentences that come close to the fee and WhatsApp rules but get no note. Kept for our own review, without company names.
 NEAR = re.compile(r"\b(training|registration|application|starter kit|onboarding|enrol?lment|processing|visa) (fees?|deposit)\b|\b(apply|applications?|contact|message|cv|resume|recruiter)\b[^.]{0,80}\b(whatsapp|telegram)\b|\b(whatsapp|telegram)\b[^.]{0,80}\b(apply|applications?|cv|resume|recruiter)\b", re.I)
+# Wording about the applicant's own costs. Only for our own review, never a note.
+COSTS = re.compile(r"\b(you|candidates?|applicants?|contractors?)\b[^.]{0,40}\b(pay|cover|purchase|buy|responsible for|at your own (cost|expense))\b[^.]{0,50}\b(background checks?|equipment|laptop|software|certifications?|training|starter kit|visa|licen[cs]es?|registration|uniform)\b|\b(security|refundable) deposit\b", re.I)
+FEE2 = re.compile(r'(?:[$€£]\s?\d[\d,.]*|\b\d[\d,.]* ?(?:dollars|euros|usd|eur|pounds))[^.]{0,20}\b(training|registration|application|starter kit|onboarding|enrol?lment|background check) (fee|deposit)\b|\b(training|registration|application|starter kit|onboarding|enrol?lment|background check) (fee|deposit) of [^.]{0,6}\d', re.I)
+OTHERS = re.compile(r'\b(customers?|clients?|tenants?|residents?|students?|patients?|users?|community|players|leads|members|properties|collect\w*|commission|scholarship)\b', re.I)
+HIRING = re.compile(r'\b(recruit\w*|hiring|applicants?|candidates?|applications?|apply|interviews?|resume|cv)\b', re.I)
+TG_ONLY = re.compile(r'\b(apply|contact\w*|communicat\w*|message|interviews?|reach)\b[^.]{0,60}\b(only|exclusively|solely)\b[^.]{0,30}\btelegram\b|\btelegram only\b', re.I)
+TG_MAIN = re.compile(r'\b(primarily|mainly|mostly)\b[^.]{0,40}\btelegram\b', re.I)
+MONTHS = 'january february march april may june july august september october november december'.split()
+MON = r'(?P<m>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?'
+DATE = re.compile(rf'\b(?:{MON} (?P<d>\d{{1,2}})(?:st|nd|rd|th)?|(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?(?: of)? {MON.replace("<m>", "<m2>")})\b(?:,? (?P<y>20\d\d)\b)?', re.I)
+UNTIL = re.compile(r'\b(apply|applications?|cv|resume|deadline to apply|application deadline)\b[^.]{0,120}\b(by|before|until|no later than|deadline( is)?:?|clos(es?|ing)( date)?( on| is)?:?|due)\s+(the |end of |midnight |(mon|tues|wednes|thurs|fri|satur|sun)day,? )*$|\b(application deadline|deadline to apply|deadline for applications|closing date( for applications)?|apply by|apply before)( is)?:?\s*(the |(mon|tues|wednes|thurs|fri|satur|sun)day,? )*$', re.I)
+SOFT = re.compile(r'\b(priority|preference|prioriti[sz]ed?|review(ed|ing)?|rolling|after|extended|start(s|ing)?|cohort|semester|benefits?|enrol\w*|taxe?s?|clients?|customers?|students?|grants?|visa|or until|until filled|graduat\w*|not before|anticipated|at least)\b', re.I)
+
+
+def deadline(s, now):
+    """A date to apply by that the listing itself gives and that has passed: 'D20260815', or 'd0815' when it gives no year."""
+    ds = list(DATE.finditer(s))
+    if len(ds) != 1 or not UNTIL.search(s[:ds[0].start()]) or SOFT.search(s):
+        return None
+    m = ds[0]
+    mon = [i for i, x in enumerate(MONTHS, 1) if x.startswith((m['m'] or m['m2']).lower()[:3])][0]
+    today, day = datetime.fromtimestamp(now, timezone.utc).date(), int(m['d'] or m['d2'])
+    try:
+        if m['y']:
+            when = today.replace(year=int(m['y']), month=mon, day=day)
+            return f'D{when:%Y%m%d}' if when < today else None
+        when = today.replace(day=1, month=mon).replace(day=day)
+        if when >= today: when = when.replace(year=when.year - 1)
+    except ValueError:
+        return None
+    # No year given: a date more than half a year back is more likely the next one, so no note.
+    return f'd{when:%m%d}' if 0 < (today - when).days <= 180 else None
+
+
 near = collections.Counter()
 
 
-def notes(b):
-    """Facts found in the listing text, each with the sentence that proves it."""
-    out = []
-    for s in re.split(r'(?<=[.!?])\s+', b):
+def notes(b, now=None):
+    """Facts found in the whole listing text, each with the sentence that proves it."""
+    out, now = [], now or time.time()
+    every = re.split(r'(?<=[.!?])\s+', b)
+    for s in every:
         if len(s) > 600:
             continue
-        if FEE.search(s) and not NO.search(s): out.append(('F', s))
+        if (FEE.search(s) or FEE2.search(s)) and not NO.search(s) and not OTHERS.search(s): out.append(('F', s))
         if CHAT.search(s) and not NO.search(s): out.append(('W', s))
+        if 'elegram' in s and not NO.search(s) and not OTHERS.search(s):
+            if TG_ONLY.search(s): out.append(('U', s))
+            elif TG_MAIN.search(s) and HIRING.search(s): out.append(('T', s))
+        d = deadline(s, now)
+        if d: out.append((d, s))
         if VIDEO.search(s) and not CHOICE.search(s) and re.search(r'\b(apply|applying|application|candidates?|cv|resume|shortlist\w*|cover letter)\b', s, re.I) and not re.search(r"\b(optional|rather|instead|or an?|alternatively|not required|if you('d)? (like|want)|bonus|nice to have|customers?|clients?|students?|social media)\b", s, re.I): out.append(('V', s))
-    for s in re.split(r'(?<=[.!?])\s+', b) if not any(k in 'FW' for k, _ in out) else []:
-        if len(s) <= 600 and NEAR.search(s): near[s[:300]] += 1
+    if not any(k in 'FWTU' for k, _ in out):
+        for s in every:
+            m = NEAR.search(s) or COSTS.search(s)
+            if m: near[(s if len(s) <= 600 else s[max(0, m.start() - 150):m.end() + 150])[:300]] += 1
     seen = {}
     for k, s in out:
         seen.setdefault(k, s[:400])
@@ -201,6 +244,7 @@ def digest(x, n=14):
 def record(jobs, H, now, first_run):
     """Update our own record. Entry: [first day, last seen, exact?, reposts, last repost day, {source: [last new id day, [ids]]}]"""
     today, K = int(now // DAY), H['keys']
+    H.setdefault('start', today if first_run else START)
     groups = collections.defaultdict(list)
     for j in jobs:
         groups[digest(norm(j['c']) + '|' + norm(j['t']) + '|' + ','.join(j['z']))].append(j)
@@ -228,15 +272,24 @@ def record(jobs, H, now, first_run):
     return groups
 
 
+def proven(e, start):
+    """Do we know how old this job is? Himalayas only gives the last update, so a Himalayas job
+    counts from the day we saw it appear. Jobs that were already there on our first day don't qualify."""
+    return 'H' not in e[5] or bool(e[2] and e[0] >= start)
+
+
 def build(groups, H, now):
     """One row per job. Returns {country code or 'WW': [rows, newest first]} and the evidence for every note."""
     today, out, seen, evidence = int(now // DAY), collections.defaultdict(list), collections.defaultdict(set), []
     order = {'H': 0, 'J': 1, 'R': 2}
-    cards = []
+    cards, hidden = [], 0
     for k, g in groups.items():
         first, _, exact, reposts, last, _ = H['keys'][k]
         g = [j for j in g if not j['x'] or j['x'] > now]
         if not g or not (today - first <= MAX_AGE or (reposts and today - last <= MAX_AGE)):
+            continue
+        if not reposts and not proven(H['keys'][k], H['start']):
+            hidden += 1
             continue
         j = min(g, key=lambda j: (order[j['s']], -j['d']))
         found = {}
@@ -244,6 +297,7 @@ def build(groups, H, now):
         for n, s in found.items(): evidence.append(dict(note=n, sentence=s, job=j['t'], company=j['c'], link=j['u'], day=today))
         row = [j['t'], j['c'], last if reposts else first, exact, j['w'], j['u'].split('/', 3)[3], j['e'], j['p'], j['s'], j['x'] // DAY, reposts, first, ''.join(sorted(found))]
         cards.append((j, row))
+    if len(H['keys']) > 99: print(f'{hidden:,} jobs left out because we cannot prove their age')
     cards.sort(key=lambda c: (-c[1][2], -c[0]['d'], c[1][1], c[1][0]))
     for world in (True, False):
         for j, row in cards:
@@ -278,6 +332,7 @@ def main():
     a.add_argument('--history', required=True); a.add_argument('--out', required=True)
     a.add_argument('--evidence', default='evidence.json'); a.add_argument('--first-run', action='store_true')
     a.add_argument('--trial-pages', type=int, help='read only this many Himalayas pages (testing)')
+    a.add_argument('--all-notes', action='store_true', help='also print the notes of jobs that are not shown (testing)')
     o = a.parse_args()
     if os.path.exists(o.history):
         with gzip.open(o.history, 'rt') as f: H = json.load(f)
@@ -302,12 +357,17 @@ def main():
     if counts['H'] < was * .6 and not o.trial_pages:
         raise Stop(f"only {counts['H']:,} Himalayas jobs, last time {was:,}")
     groups = record(jobs, H, now, first)
+    if o.all_notes:
+        for (n, x), c in collections.Counter((n, x) for j in jobs for n, x in j['n'].items() if n != 'V').most_common(300): print(f'ALL {n} x{c} | {x}')
     H['counts'] = counts
     out, ev = build(groups, H, now)
     write(out, o.out, now, counts, o.trial_pages)
     with gzip.open(o.history + '.tmp', 'wt') as f: json.dump(H, f, separators=(',', ':'))
     os.replace(o.history + '.tmp', o.history)
     json.dump(dict(notes=ev, near=near.most_common(400)), open(o.evidence, 'w'), ensure_ascii=False, indent=1)
+    kinds = collections.Counter(re.sub(r'\d', '', x['note']).upper() for x in ev); print('Notes by kind:', dict(kinds))
+    for (n, s), c in collections.Counter((x['note'], x['sentence']) for x in ev if x['note'] != 'V').most_common(300): print(f'NOTE {n} x{c} | {s}')
+    for s, c in near.most_common(500): print(f'NEAR x{c} | {s}')
     print(f"{len({r[5] for v in out.values() for r in v}):,} jobs on the page, {len(out)} places, {len(ev)} notes, record holds {len(H['keys']):,} jobs")
 
 
