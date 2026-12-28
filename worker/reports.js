@@ -1,5 +1,6 @@
 // "Something wrong with this listing?" Keeps the job link, the reason and the day. No names, no addresses, no typed text.
 import { DurableObject } from 'cloudflare:workers';
+import { script } from './script.js';
 
 const HOSTS = new Set(['himalayas.app', 'jobicy.com', 'remoteok.com']);
 const REASON = { old: "It's old", closed: "It's closed", money: 'It asks for money', wrong: 'The details are wrong' };
@@ -69,6 +70,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/report' && request.method === 'POST') return save(request, env, url);
+    if (url.pathname === '/api/script' && request.method === 'POST') return script(request, env, url, answer);
     if (url.pathname === '/api/reports' && request.method === 'GET') return read(request, env, url);
     return answer(404, 'Not found');
   },
