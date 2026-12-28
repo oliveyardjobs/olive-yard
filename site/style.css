@@ -79,3 +79,4 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:600;padding:0;mar
 .take{border-top:1px solid var(--line);padding:16px 0}.take p{font-weight:600;overflow-wrap:anywhere}.take video{display:block;width:100%;max-height:50vh;border-radius:8px;background:#1d2010;margin-bottom:8px}#qq{overflow-wrap:anywhere}
 details{border:1.5px solid var(--line);border-radius:8px;padding:0 16px;margin:12px 0}summary{cursor:pointer;font-weight:600;min-height:44px;display:list-item;line-height:44px}.doc details h3{font-size:16px;margin:12px 0 6px}.doc ol{padding-left:20px}
 .doc .q.long{font-size:19px;line-height:1.4}
+.fill .wide{grid-column:1/-1}.fill .wide .hint{margin:4px 0 0}.doc .wide textarea{display:block;width:100%;margin-top:4px;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--field);font:400 16px/1.4 Figtree,system-ui,sans-serif;color:inherit}
