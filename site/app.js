@@ -55,7 +55,7 @@ function report(j,o){
  const p=el('p');p.setAttribute('role','status');p.tabIndex=-1;
  const ask=(t,L,f)=>{p.textContent=t;const c=el('div','chips');L.forEach(([k,x])=>{const b=el('button','',x);b.onclick=()=>f(k);c.append(b)});o.replaceChildren(p,c,el('p','hint','We receive the job, the reason and the date. Nothing about you.'))};
  const say=(...x)=>{p.replaceChildren(...x);o.replaceChildren(p);p.focus({preventScroll:true})};
- const thanks=k=>{const x=['Thank you. We will check it before we change anything.'];if(k=='money'){const l=el('a','','How to check a job');l.href='check.html';x.push(' Never pay to get a job. ',l)}say(...x)};
+ const thanks=k=>{const x=['Thank you. We will check it before we change anything.'];if(k=='money'){const l=el('a','','See what to do');l.href='check.html#strange';x.push(' Never pay to get a job. ',l)}say(...x)};
  const send=async(reason,detail)=>{const id=j.u+reason+(detail||'');if(sent.has(id))return thanks(reason);say('Sending…');
   try{const r=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job:j.u,reason,detail})});if(r.status!=204)throw 0;sent.add(id);thanks(reason)}
   catch(e){say('We could not send it. Please try again later.')}};
