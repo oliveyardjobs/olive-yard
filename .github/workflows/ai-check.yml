@@ -22,7 +22,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
           MODELS: ${{ inputs.models }}
-        run: |
-          (cd engine/ai && npx --yes wrangler@4.177.0 dev --port 8788 > /tmp/dev.log 2>&1 &)
-          for i in $(seq 60); do curl -s -o /dev/null -X POST -d '{}' http://127.0.0.1:8788/ && break; sleep 2; done
-          python3 engine/ai/try.py $MODELS || (sed -E 's/[0-9a-f]{32}/***/g; s#[a-z0-9.-]+\.workers\.dev#***#g' /tmp/dev.log | tail -30; exit 1)
+        run: node engine/ai/run.mjs $MODELS
