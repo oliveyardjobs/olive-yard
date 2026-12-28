@@ -46,8 +46,20 @@ function card(j){
  if(sv[j.u]){const p=el('p','ck f'),l=el('a','','My applications');l.href='applications.html';p.append(el('span','','Saved. Follow it in '),l);p.firstChild.append(' ');a.append(p)}
  const n=checks(j);
  if(n.length){const c=el('div','ck big'),u=el('ul');c.append(el('h3','','Check before you apply'));n.forEach(x=>{const l=el('li','',Array.isArray(x)?x[0]+' ':x);if(Array.isArray(x)){const k=el('a','','Why we show this');k.href='check.html#'+x[1];l.append(k)}u.append(l)});c.append(u);a.append(c)}
- a.append(el('p','ck f','Found on a job board. Confirm on the company site.'));
+ const z=el('div','ck f'),q=el('button','lk','Something wrong with this listing?'),o=el('div','exp rp');o.hidden=true;q.setAttribute('aria-expanded','false');q.onclick=()=>{o.hidden=!o.hidden;q.setAttribute('aria-expanded',!o.hidden);if(!o.hidden)report(j,o)};
+ z.append(el('span','','Found on a job board. Confirm on the company site.'),q);a.append(z,o);
  return a}
+// A report is the job link, the reason and the day. Nothing about the person.
+const WHY=[['old','It\'s old'],['closed','It\'s closed'],['money','It asks for money'],['wrong','The details are wrong']],WHAT=[['title','Job title'],['company','Company'],['place','Who can apply'],['hours','Full-time or part-time'],['pay','Pay'],['link','The link'],['other','Something else']],sent=new Set();
+function report(j,o){
+ const p=el('p');p.setAttribute('role','status');p.tabIndex=-1;
+ const ask=(t,L,f)=>{p.textContent=t;const c=el('div','chips');L.forEach(([k,x])=>{const b=el('button','',x);b.onclick=()=>f(k);c.append(b)});o.replaceChildren(p,c,el('p','hint','We receive the job, the reason and the date. Nothing about you.'))};
+ const say=(...x)=>{p.replaceChildren(...x);o.replaceChildren(p);p.focus({preventScroll:true})};
+ const thanks=k=>{const x=['Thank you. We will check it before we change anything.'];if(k=='money'){const l=el('a','','How to check a job');l.href='check.html';x.push(' Never pay to get a job. ',l)}say(...x)};
+ const send=async(reason,detail)=>{const id=j.u+reason+(detail||'');if(sent.has(id))return thanks(reason);say('Sending…');
+  try{const r=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job:j.u,reason,detail})});if(r.status!=204)throw 0;sent.add(id);thanks(reason)}
+  catch(e){say('We could not send it. Please try again later.')}};
+ ask('What is wrong?',WHY,k=>k=='wrong'?ask('Which detail?',WHAT,d=>send('wrong',d)):send(k))}
 function draw(){
  FLAGS.forEach(k=>$(k).setAttribute('aria-pressed',st[k]));keep('oy-view',st);
  const w=st.q.toLowerCase().split(/\s+/).filter(Boolean),src=st.saved?Object.values(sv):J;

@@ -7,7 +7,7 @@ sub=$(curl -sS --fail-with-body -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN"
 echo "::add-mask::$sub"
 case "$sub" in olive*) echo "Subdomain uses the Olive Yard name";; *) echo "Subdomain does not use the Olive Yard name yet";; esac
 [ "${1:-}" = "mask" ] && exit 0
-for path in "" data/index.json legal.html; do
+for path in "" data/index.json legal.html api/reports; do
   for try in 1 2 3 4 5 6; do
     out=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://olive-yard.$sub.workers.dev/$path" || true)
     code=${out%% *}; host=$(printf '%s' "${out#* }" | cut -d/ -f3)
