@@ -35,7 +35,7 @@ LEAVE OUT
 - Lists of qualities, such as "detail-oriented" or "goal-oriented", and basics such as "internet". Show how they work through what they did.
 
 ORDER, one short paragraph each
-1. "Hi, I'm" and their first and last name, once in the whole script, in normal letters even if the resume uses capitals. ${country(text) ? `Then say that they live in ${country(text)}.` : 'Say nothing about where they live.'} Then the languages they speak, if the resume lists them. If they speak a language other than English, add one short, correct sentence in that language saying that they also work in it, without their name.
+1. "Hi, I'm" and their first and last name, once in the whole script, in normal letters even if the resume uses capitals. ${country(text) ? `Then say that they live in ${country(text)}.` : 'Say nothing about where they live.'} Then the languages they speak, if the resume lists them. If they speak a language other than English, choose the one they speak best and add one short, correct sentence written in that same language, saying that they also work in it, without their name. For Spanish: También trabajo en español.
 2. Their most recent work, and what they do or did there. Use the present tense only if it says current, present or today. If it has an end date, use the past tense.
 3. The two or three strongest results from paid work, with the numbers from the resume. Leading people, creating something new and solving a problem are strong. Small sums and routine tasks are not.
 4. Earlier work, in one or two sentences.

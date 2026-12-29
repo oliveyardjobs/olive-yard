@@ -5,7 +5,7 @@ on:
     inputs:
       models:
         description: "Models to try, separated by spaces"
-        default: "@cf/meta/llama-3.3-70b-instruct-fp8-fast @cf/google/gemma-4-26b-a4b-it @cf/mistralai/mistral-small-3.1-24b-instruct @cf/meta/llama-4-scout-17b-16e-instruct"
+        default: "@cf/google/gemma-4-26b-a4b-it"
 permissions:
   contents: read
 jobs:
