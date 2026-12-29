@@ -22,7 +22,7 @@ function where(j){
  return 'Remote, '+(k=='one'?'only for people in ':'open to ')+j.w.replace('LATAM','Latin America').replace('EMEA','Europe, Middle East and Africa').replace('APAC','Asia-Pacific').replace(/\bUSA?\b|United States/,'the US').replace(/\bUK\b|United Kingdom/,'the UK').replace(/^(Philippines|Netherlands|United Arab Emirates|Dominican Republic)/,'the $1')}
 function age(j){
  const n=Math.max(0,today-j.d),ago=n<1?'today':n==1?'yesterday':n+' days ago';
- if(j.s=='C')return['Sent by the company',`published ${date(j.d)}`];
+ if(j.s=='C')return['Sent by the company',`published ${date(j.first)}`+(j.d>j.first?`. Still open, confirmed ${date(j.d)}`:'')];
  if(j.exact==2)return['On '+SRC[j.s][0],`since ${date(j.first)} or earlier`];
  if(j.rep)return['Reposted',ago+`, first seen ${date(j.first)}${j.exact?'':' or earlier'}`];
  if(!j.exact)return['',`Open since ${date(j.d)} or earlier`];
@@ -76,7 +76,7 @@ const path=u=>{const x=new URL(u);return x.host+x.pathname};
 function draw(){
  FLAGS.forEach(k=>$(k).setAttribute('aria-pressed',st[k]));keep('oy-view',st);
  const w=st.q.toLowerCase().split(/\s+/).filter(Boolean),src=st.saved?Object.values(sv):J;
- const m=src.filter(j=>(st.saved||((!j.x||j.x>=today)&&today-j.d<=35&&(j.exact!=2||(j.spot<=OLD.last&&!OLD.hide.has(path(j.u))))))&&w.every(x=>(j.t+' '+j.c).toLowerCase().includes(x))&&(!st.part||/part/i.test(j.e))&&(!st.full||/full/i.test(j.e))&&(!st.many||kind(j)!='one')&&(!st.fresh||(!j.rep&&j.exact==1&&today-j.d<=10))&&(!st.pay||j.p));
+ const m=src.filter(j=>(st.saved||((!j.x||j.x>=today)&&today-j.d<=35&&(j.exact!=2||(j.spot<=OLD.last&&!OLD.hide.has(path(j.u))))))&&w.every(x=>(j.t+' '+j.c).toLowerCase().includes(x))&&(!st.part||/part/i.test(j.e))&&(!st.full||/full/i.test(j.e))&&(!st.many||kind(j)!='one')&&(!st.fresh||(!j.rep&&j.exact==1&&today-(j.s=='C'?j.first:j.d)<=10))&&(!st.pay||j.p));
  const N=m.length.toLocaleString('en');
  $('h').textContent=st.saved?'Your saved jobs':st.c?'Open to people in '+place(st.c):'Start with your country';
  $('n').textContent=st.saved?`${N} saved ${m.length==1?'job':'jobs'} on this device`:!st.c?'Choose where you live at the top of the page, and we will show the jobs open to you.':failed?'The jobs could not load. Please refresh the page.':loading&&!J.length?'Loading jobs…':m.length?`${N} ${m.length==1?'job':'jobs'}${loading?' so far, loading more':m.some(j=>j.exact==2)&&m[0].exact!=2?'. The ones with a known date come first':', newest first'}`:loading?'Loading jobs…':'No jobs match. Try a shorter search or turn off a filter.';

@@ -240,7 +240,8 @@ def remoteok(codes):
 
 def company(codes, file=os.path.join(os.path.dirname(__file__), 'company_jobs.json')):
     """Jobs that companies sent us, added by hand after we checked who sent them.
-    {id, title, company, published: YYYY-MM-DD, places: [country names, or empty for worldwide], type, pay, apply: https link or email, text}"""
+    {id, title, company, published: YYYY-MM-DD, places: [country names, or empty for worldwide], type, pay, apply: https link or email, text,
+    confirmed: YYYY-MM-DD, only if the company told us it is still open: 35 more days, once}"""
     with open(file, encoding='utf-8') as f: rows = json.load(f)
     for x in rows:
         try:
@@ -249,7 +250,9 @@ def company(codes, file=os.path.join(os.path.dirname(__file__), 'company_jobs.js
             if not mail and urllib.parse.urlsplit(a).scheme != 'https': raise ValueError('the way to apply must be an https link or an email')
             if not english(body): raise ValueError('the text must be in English')
             pl = sorted({(codes[p.lower()], p) for p in x['places']})
-            yield dict(s='C', id=re.sub(r'[^a-z0-9-]', '', x['id'].lower()), t=text(x['title'])[:160], c=text(x['company'])[:90], d=int(datetime.fromisoformat(x['published']).replace(tzinfo=timezone.utc).timestamp()),
+            day = lambda v: int(datetime.fromisoformat(v).replace(tzinfo=timezone.utc).timestamp())
+            f = day(x['published']); d = max(f, day(x['confirmed'])) if x.get('confirmed') else f
+            yield dict(s='C', id=re.sub(r'[^a-z0-9-]', '', x['id'].lower()), t=text(x['title'])[:160], c=text(x['company'])[:90], d=d, f=f,
                        u='mailto:' + a if mail else a, w='Worldwide' if not pl else ', '.join(sorted(n for _, n in pl)) if len(pl) < 4 else f'{len(pl)} countries', z=sorted(c for c, _ in pl),
                        e=x.get('type', ''), p=x.get('pay', ''), x=0, n=notes(body), b=x['text'].strip()[:6000] if mail else '')
         except (KeyError, ValueError) as e:
@@ -314,7 +317,8 @@ def build(groups, H, now):
         first, _, exact, reposts, last, _ = H['keys'][k]
         g = [j for j in g if not j['x'] or j['x'] > now]
         own = [j for j in g if j['s'] == 'C']
-        if own: first, exact, reposts = max(int(j['d'] // DAY) for j in own), 1, 0      # the company gave us the date
+        if own: own = [max(own, key=lambda j: j['d'])]; first, exact, reposts = int(own[0]['d'] // DAY), 1, 0      # the company gave us the date
+        if own and today - own[0]['f'] // DAY > 2 * MAX_AGE: continue
         if not g or not (today - first <= MAX_AGE or (reposts and today - last <= MAX_AGE)):
             continue
         j = min(g, key=lambda j: (order[j['s']], -j['d']))
@@ -322,7 +326,7 @@ def build(groups, H, now):
         for x in g: found.update(x['n'])
         unsure = not own and not reposts and not dated(H['keys'][k])
         row = [j['t'], j['c'], last if reposts else first, 2 if unsure else exact, j['w'], j['u'] if own else j['u'].split('/', 3)[3], j['e'], j['p'], j['s'], j['x'] // DAY, reposts, first, ''.join(sorted(found))]
-        if own: row += [j['id'], j['b']]
+        if own: row[11] = int(j['f'] // DAY); row += [j['id'], j['b']]
         if not unsure:
             cards.append((j, row, found))
             continue

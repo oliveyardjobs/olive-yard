@@ -55,6 +55,10 @@ CO = [dict(id='c1', title='Office Assistant', company='Acme', published='2024-10
 __import__('json').dump(CO, open('/tmp/oy-co.json', 'w')); C = list(U.company({'france': 'FR'}, '/tmp/oy-co.json')); ok([c['id'] for c in C] == ['c1', 'c2'], 'company jobs: unknown country or unsafe link left out')
 H = new(); run(H, 0, [], True); o = run(H, 0, C + [J('a', 0)]); r = o['FR']
 ok(len(r) == 1 and r[0][8] == 'C' and r[0][3] == 1 and r[0][5] == 'mailto:jobs@acme.example' and r[0][13] == 'c1' and 'WW' not in o, 'the company\'s own job wins over the copy on a job site, with its date; older than 35 days is not shown')
+def co(pub, conf, day):
+    __import__('json').dump([dict(CO[0], published=pub, confirmed=conf)], open('/tmp/oy-co.json', 'w')); H = new(); run(H, 0, [], True); return run(H, day, list(U.company({'france': 'FR'}, '/tmp/oy-co.json'))).get('FR')
+ok(co('2024-10-04', '', 36) is None and co('2024-10-04', '2024-11-08', 36)[0][2::9] == [20035, 20000], 'after 35 days, a company job stays only if the company confirmed it; both dates are kept')
+ok(co('2024-10-04', '2024-11-08', 70) and co('2024-10-04', '2024-12-10', 71) is None, 'one extension: never more than 70 days')
 NOW = __import__('datetime').datetime(2026, 12, 28, 12, tzinfo=__import__('datetime').timezone.utc).timestamp()
 for t, w in (('You must pay a $50 training fee before starting.', 'F'), ('We never ask you to pay a training fee.', ''), ('We cover the application fee.', ''),
              ('Contact us only on WhatsApp.', 'W'), ('Support customers by chat, email and WhatsApp.', ''), ('Please record a short video to apply.', 'V'), ('If you would rather skip the cover letter, send a Loom about your work.', ''), ('You will record a short video for customers each week.', ''), ('Submit your CV and an audio or video introduction, or a short video of yourself.', ''), ('Submit your resume along with a short note (or loom) about a campaign.', ''),
