@@ -22,7 +22,7 @@ function where(j){
  return 'Remote, '+(k=='one'?'only for people in ':'open to ')+j.w.replace('LATAM','Latin America').replace('EMEA','Europe, Middle East and Africa').replace('APAC','Asia-Pacific').replace(/\bUSA?\b|United States/,'the US').replace(/\bUK\b|United Kingdom/,'the UK').replace(/^(Philippines|Netherlands|United Arab Emirates|Dominican Republic)/,'the $1')}
 function age(j){
  const n=Math.max(0,today-j.d),ago=n<1?'today':n==1?'yesterday':n+' days ago';
- if(j.exact==2)return['Age not confirmed',`open since ${date(j.first)} or earlier`];
+ if(j.exact==2)return['On '+SRC[j.s][0],`since ${date(j.first)} or earlier`];
  if(j.rep)return['Reposted',ago+`, first seen ${date(j.first)}${j.exact?'':' or earlier'}`];
  if(!j.exact)return['',`Open since ${date(j.d)} or earlier`];
  return['Posted on '+SRC[j.s][0],date(j.d)]}
@@ -48,30 +48,28 @@ function card(j){
  if(sv[j.u]){const p=el('p','ck f'),l=el('a','','My applications');l.href='applications.html';p.append(el('span','','Saved. Follow it in '),l);p.firstChild.append(' ');a.append(p)}
  const n=checks(j);
  if(n.length){const c=el('div','ck big'),u=el('ul');c.append(el('h3','','Check before you apply'));n.forEach(x=>{const l=el('li','',Array.isArray(x)?x[0]+' ':x);if(Array.isArray(x)){const k=el('a','','Why we show this');k.href='check.html#'+x[1];l.append(k)}u.append(l)});c.append(u);a.append(c)}
- if(j.exact>1){const y=el('div','aq');older(j,y);a.append(y)}
- const z=el('div','ck f'),q=el('button','lk','Something wrong with this listing?'),o=el('div','exp rp');o.hidden=true;q.setAttribute('aria-expanded','false');q.onclick=()=>{o.hidden=!o.hidden;q.setAttribute('aria-expanded',!o.hidden);if(!o.hidden)report(j,o)};
- const w=el('span','','Found on a job board. '),h=el('a','','Confirm on the company site.');h.href='check.html#found';w.append(h);z.append(w,q);a.append(z,o);
+ const z=el('div','ck f end2'),h=el('a','','Confirm on the company site.'),w=el('p','','Found on a job board. '),y=el('p','','Your feedback helps us keep these jobs up to date. '),q=el('button','lk','Something wrong with this listing?'),o=el('div','exp rp');
+ h.href='check.html#found';w.append(h);y.append(q);o.hidden=true;q.setAttribute('aria-expanded','false');q.onclick=()=>{o.hidden=!o.hidden;q.setAttribute('aria-expanded',!o.hidden);if(!o.hidden)report(j,o)};
+ z.append(w,y);a.append(z,o);
  return a}
-// We can't confirm the age of these jobs, so we ask the person who opens one.
-function older(j,o){
- const p=el('p'),key=j.u+'age',thank=()=>{p.replaceChildren(el('b','','Thank you.'),' You just helped someone look for work without wasting their time or their hope.');o.replaceChildren(p)};p.setAttribute('role','status');
- if(sent.has(key)||mine[j.u])return thank();
- p.append(el('b','','We can’t confirm how old this job is. Can you help?'),` Open it on ${SRC[j.s][0]} and look for “Open since” or “Listed on”. Is it more than 35 days old?`);
- const c=el('div','chips');[['yes','Yes'],['no','No']].forEach(([k,x])=>{const b=el('button','',x);b.setAttribute('aria-label',x+', about '+j.t);b.onclick=async()=>{c.querySelectorAll('button').forEach(e=>e.disabled=true);
-  try{await tell(j,'age',k);sent.add(key);mine[j.u]=today;keep('oy-age',mine);thank()}catch(e){p.textContent=OOPS;o.replaceChildren(p)}};c.append(b)});o.append(p,c)}
 const tell=async(j,reason,detail)=>{const r=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job:j.u,reason,detail})});if(r.status!=204)throw 0};
 // A report is the job link, the reason and the day. Nothing about the person.
 const OOPS='We could not send it. Please try again later.';
 const WHY=[['old','It\'s old'],['closed','It\'s closed'],['money','It asks for money'],['wrong','The details are wrong']],WHAT=[['title','Job title'],['company','Company'],['place','Who can apply'],['hours','Full-time or part-time'],['pay','Pay'],['link','The link'],['other','Something else']],sent=new Set();
 function report(j,o){
  const p=el('p');p.setAttribute('role','status');p.tabIndex=-1;
- const ask=(t,L,f)=>{p.textContent=t;const c=el('div','chips');L.forEach(([k,x])=>{const b=el('button','',x);b.onclick=()=>f(k);c.append(b)});o.replaceChildren(p,c,el('p','hint','You help the next person who looks for work. We receive the job, the reason and the date. Nothing about you.'))};
+ const ask=(t,L,f)=>{p.textContent=t;const c=el('div','chips');L.forEach(([k,x])=>{const b=el('button','',x);b.onclick=()=>f(k);c.append(b)});o.replaceChildren(p,c,el('p','hint','We receive the job, the reason and the date. Nothing about you.'))};
  const say=(...x)=>{p.replaceChildren(...x);o.replaceChildren(p);p.focus({preventScroll:true})};
  const thanks=k=>{const x=['Thank you. We will check it before we change anything.'];if(k=='money'){const l=el('a','','See what to do');l.href='check.html#strange';x.push(' Never pay to get a job. ',l)}say(...x)};
  const send=async(reason,detail)=>{const id=j.u+reason+(detail||'');if(sent.has(id))return thanks(reason);say('Sending…');
   try{await tell(j,reason,detail);sent.add(id);thanks(reason)}
   catch(e){say(OOPS)}};
- ask('What is wrong?',WHY.filter(x=>j.exact!=2||x[0]!='old'),k=>k=='wrong'?ask('Which detail?',WHAT,d=>send('wrong',d)):send(k))}
+ ask('What is wrong?',WHY.filter(x=>j.exact!=2||x[0]!='old'),k=>k=='wrong'?ask('Which detail?',WHAT,d=>send('wrong',d)):send(k));
+ // The site gives no posting date: ask that first.
+ if(j.exact!=2||sent.has(j.u+'age')||mine[j.u])return;
+ const c=el('div','chips'),t=el('p','','Is it more than 35 days old?');t.tabIndex=-1;
+ [['yes','Yes'],['no','No']].forEach(([k,x])=>{const b=el('button','',x);b.onclick=async()=>{say('Sending…');try{await tell(j,'age',k);sent.add(j.u+'age');mine[j.u]=today;keep('oy-age',mine);say(el('b','','Thank you.'),' You just helped someone look for work without wasting their time or their hope.')}catch(e){say(OOPS)}};c.append(b)});
+ p.textContent='Or is it something else?';o.prepend(t,el('p','sub',`On ${SRC[j.s][0]}, look for “Open since” or “Listed on”.`),c)}
 const path=u=>{const x=new URL(u);return x.host+x.pathname};
 function draw(){
  FLAGS.forEach(k=>$(k).setAttribute('aria-pressed',st[k]));keep('oy-view',st);
