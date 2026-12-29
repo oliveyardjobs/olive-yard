@@ -3,8 +3,10 @@ import { DurableObject } from 'cloudflare:workers';
 import { script } from './script.js';
 
 const HOSTS = new Set(['himalayas.app', 'jobicy.com', 'remoteok.com']);
-const REASON = { old: "It's old", closed: "It's closed", money: 'It asks for money', wrong: 'The details are wrong' };
+const REASON = { old: "It's old", closed: "It's closed", money: 'It asks for money', wrong: 'The details are wrong', age: 'More than 35 days old?' };
 const DETAIL = { title: 'job title', company: 'company', place: 'who can apply', hours: 'full-time or part-time', pay: 'pay', link: 'link', other: 'something else' };
+const YES = { yes: 'yes', no: 'no' };
+const OPTIONS = { wrong: DETAIL, age: YES };
 const KEEP = 90, PER_DAY = 3000;
 const day = (back = 0) => new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
 const answer = (status, body = '', type = 'text/plain') => new Response(body, { status, headers: { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
@@ -47,7 +49,7 @@ async function save(request, env, url) {
   let x, job;
   try { x = JSON.parse(raw); job = new URL(x.job); } catch { return answer(400); }
   if (job.protocol !== 'https:' || !HOSTS.has(job.hostname) || job.port || job.username || job.pathname.length < 2 || job.pathname.length > 400) return answer(400);
-  if (!Object.hasOwn(REASON, x.reason) || (x.reason === 'wrong' ? !Object.hasOwn(DETAIL, x.detail) : x.detail)) return answer(400);
+  if (!Object.hasOwn(REASON, x.reason) || (OPTIONS[x.reason] ? !Object.hasOwn(OPTIONS[x.reason], x.detail) : x.detail)) return answer(400);
   const ok = await env.REPORTS.get(env.REPORTS.idFromName('all')).add(`https://${job.hostname}${job.pathname}`, x.reason, x.detail || '');
   return answer(ok ? 204 : 503, null);
 }
@@ -57,7 +59,7 @@ async function read(request, env, url) {
   const local = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
   if (!local && (!url.hostname.endsWith('.workers.dev') || !request.headers.get('Cf-Access-Jwt-Assertion'))) return answer(404, 'Not found');
   const rows = await env.REPORTS.get(env.REPORTS.idFromName('all')).list();
-  const what = r => REASON[r.reason] + (r.detail ? `: ${DETAIL[r.detail]}` : '');
+  const what = r => REASON[r.reason] + (r.detail ? `${r.reason === 'age' ? '' : ':'} ${OPTIONS[r.reason][r.detail]}` : '');
   if (url.searchParams.has('file')) {
     const res = answer(200, ['last day\tfirst day\ttimes\treason\tjob', ...rows.map(r => [r.last, r.first, r.n, what(r), r.job].join('\t'))].join('\n'));
     res.headers.set('Content-Disposition', `attachment; filename="olive-yard-reports-${day()}.txt"`);

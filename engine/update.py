@@ -11,7 +11,9 @@ import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 
 DAY = 86400
-MAX_AGE = 30          # days a listing stays on the page
+MAX_AGE = 35          # days a listing stays on the page
+MAX_UNSURE = 1500     # most jobs on the page whose age we can't confirm, from all sources together
+MAX_OLDER = 500       # of those, most that were already listed on our first day
 REPOST_GAP = 3        # a new listing id counts as a repost after this many days
 START = 20813         # Dec 26, 2026, the first day of our record
 FORGET = 90           # drop a record this many days after we last saw the job
@@ -275,33 +277,51 @@ def record(jobs, H, now, first_run):
     return groups
 
 
-def proven(e, start):
-    """Do we know how old this job is? Himalayas only gives the last update, so a Himalayas job
-    counts from the day we saw it appear. Jobs that were already there on our first day don't qualify."""
-    return 'H' not in e[5] or bool(e[2] and e[0] >= start)
+def dated(e):
+    """Does a source give the posting date? Himalayas only gives the last update."""
+    return 'H' not in e[5]
+
+
+def appeared(e, start):
+    """A Himalayas job we saw appear after our first day. It is new to us, but it can still be an old job that came back."""
+    return bool(e[2] and e[0] >= start)
 
 
 def build(groups, H, now):
-    """One row per job. Returns {country code or 'WW': [rows, newest first]} and the evidence for every note."""
+    """One row per job. Fourth value: 1 = exact date, 0 = "or earlier", 2 = new on our page, 3 = already listed before; 2 and 3: age not confirmed. Returns {country code or 'WW': [rows, newest first]} and the evidence for every note."""
     today, out, seen, evidence = int(now // DAY), collections.defaultdict(list), collections.defaultdict(set), []
     order = {'H': 0, 'J': 1, 'R': 2}
-    cards, hidden = [], 0
+    cards, unsure, older, firm, hidden = [], [], [], collections.Counter(), 0
     for k, g in groups.items():
         first, _, exact, reposts, last, _ = H['keys'][k]
         g = [j for j in g if not j['x'] or j['x'] > now]
         if not g or not (today - first <= MAX_AGE or (reposts and today - last <= MAX_AGE)):
             continue
-        if not reposts and not proven(H['keys'][k], H['start']):
-            hidden += 1
-            continue
         j = min(g, key=lambda j: (order[j['s']], -j['d']))
         found = {}
         for x in g: found.update(x['n'])
+        kind, day = exact, last if reposts else first
+        if not reposts and not dated(H['keys'][k]):
+            kind = 2 if appeared(H['keys'][k], H['start']) else 3
+            if kind == 3:
+                day = max(int(x['d'] // DAY) for x in g)
+                if found or not j['p'] or today - day > 7:
+                    hidden += 1
+                    continue
+        row = [j['t'], j['c'], day, kind, j['w'], j['u'].split('/', 3)[3], j['e'], j['p'], j['s'], j['x'] // DAY, reposts, first, ''.join(sorted(found))]
+        (older if kind == 3 else unsure if kind == 2 else cards).append((j, row, found))
+    for L in (unsure, older): L.sort(key=lambda c: (-c[1][2], -c[0]['d'], c[1][1], c[1][0]))
+    few = []
+    for c in older:                     # at most three from the same company
+        firm[norm(c[1][1])] += 1
+        if firm[norm(c[1][1])] <= 3 and len(few) < MAX_OLDER: few.append(c)
+    new = unsure[:MAX_UNSURE - len(few)]
+    if len(H['keys']) > 99: print(f'Age: {len(cards):,} with a date, {len(new):,} new on our page, {len(few):,} listed before; {hidden + len(older) - len(few) + len(unsure) - len(new):,} jobs left out')
+    cards += new + few
+    for j, row, found in cards:
         for n, s in found.items(): evidence.append(dict(note=n, sentence=s, job=j['t'], company=j['c'], link=j['u'], day=today))
-        row = [j['t'], j['c'], last if reposts else first, exact, j['w'], j['u'].split('/', 3)[3], j['e'], j['p'], j['s'], j['x'] // DAY, reposts, first, ''.join(sorted(found))]
-        cards.append((j, row))
-    if len(H['keys']) > 99: print(f'{hidden:,} jobs left out because we cannot prove their age')
-    cards.sort(key=lambda c: (-c[1][2], -c[0]['d'], c[1][1], c[1][0]))
+    cards.sort(key=lambda c: (c[1][3] == 3, -c[1][2], c[1][3] == 2, -c[0]['d'], c[1][1], c[1][0]))
+    cards = [c[:2] for c in cards]
     for world in (True, False):
         for j, row in cards:
             if (not j['z']) != world: continue

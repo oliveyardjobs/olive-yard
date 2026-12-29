@@ -21,6 +21,8 @@ function where(j){
 function age(j){
  const n=Math.max(0,today-j.d),ago=n<1?'today':n==1?'yesterday':n+' days ago';
  const on=`, ${date(j.d)}`;
+ if(j.exact==2)return['New on our page',date(j.d)];
+ if(j.exact==3)return['Age not confirmed','updated '+date(j.d)];
  if(j.rep)return['Reposted',ago+`, first seen ${date(j.first)}${j.exact?'':' or earlier'}`];
  if(!j.exact)return n<1?['','Updated today'+on]:[n>10?'Late':'',`Open for at least ${n} ${n==1?'day':'days'}, since ${date(j.d)} or earlier`];
  return[n<=10?'Fresh':'Late',(j.s=='H'?'First seen ':'Posted ')+ago+on]}
@@ -38,7 +40,7 @@ function checks(j){
 function card(j){
  const a=el('article'),L=el('div'),f=el('p','f'),g=el('span','age'),[b,t]=age(j);
  L.append(el('h2','',j.t),el('p','co',j.c));
- if(b)g.append(el('b','',b),j.rep?' ':', ');g.append(b?t[0].toLowerCase()+t.slice(1):t);f.append(g,el('span','',where(j)));
+ if(b)g.append(el('b',j.exact>1?'nk':'',b),j.rep?' ':', ');g.append(b&&j.exact!=2?t[0].toLowerCase()+t.slice(1):t);f.append(g,el('span','',where(j)));
  if(j.e)f.append(el('span','',j.e.replace(/(Full|Part) Time/g,'$1-time')));if(j.p)f.append(el('span','',j.p));L.append(f);
  const r=el('div','act'),k=el('a','go','See job on '+SRC[j.s][0]);k.href=j.u;k.target='_blank';k.rel='noopener';
  const s=el('button','sv',sv[j.u]?(sv[j.u].st||'Saved'):'Save');s.setAttribute('aria-pressed',!!sv[j.u]);s.setAttribute('aria-label',(sv[j.u]?'Remove from saved: ':'Save: ')+j.t);
@@ -46,24 +48,34 @@ function card(j){
  if(sv[j.u]){const p=el('p','ck f'),l=el('a','','My applications');l.href='applications.html';p.append(el('span','','Saved. Follow it in '),l);p.firstChild.append(' ');a.append(p)}
  const n=checks(j);
  if(n.length){const c=el('div','ck big'),u=el('ul');c.append(el('h3','','Check before you apply'));n.forEach(x=>{const l=el('li','',Array.isArray(x)?x[0]+' ':x);if(Array.isArray(x)){const k=el('a','','Why we show this');k.href='check.html#'+x[1];l.append(k)}u.append(l)});c.append(u);a.append(c)}
+ if(j.exact>1){const y=el('div','aq');older(j,y);a.append(y)}
  const z=el('div','ck f'),q=el('button','lk','Something wrong with this listing?'),o=el('div','exp rp');o.hidden=true;q.setAttribute('aria-expanded','false');q.onclick=()=>{o.hidden=!o.hidden;q.setAttribute('aria-expanded',!o.hidden);if(!o.hidden)report(j,o)};
  z.append(el('span','','Found on a job board. Confirm on the company site.'),q);a.append(z,o);
  return a}
+// We can't confirm the age of these jobs, so we ask the person who opens one.
+function older(j,o){
+ const p=el('p'),key=j.u+'age',thank=()=>{p.replaceChildren(el('b','','Thank you.'),' You just helped someone look for work without wasting their time or their hope.');o.replaceChildren(p)};p.setAttribute('role','status');
+ if(sent.has(key))return thank();
+ p.append(el('b','','We can’t confirm how old this job is. Can you help?'),` Open it on ${SRC[j.s][0]} and look for “Open since” or “Listed on”. Is it more than 35 days old?`);
+ const c=el('div','chips');[['yes','Yes'],['no','No']].forEach(([k,x])=>{const b=el('button','',x);b.setAttribute('aria-label',x+', about '+j.t);b.onclick=async()=>{c.querySelectorAll('button').forEach(e=>e.disabled=true);
+  try{await tell(j,'age',k);sent.add(key);thank()}catch(e){p.textContent=OOPS;o.replaceChildren(p)}};c.append(b)});o.append(p,c)}
+const tell=async(j,reason,detail)=>{const r=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job:j.u,reason,detail})});if(r.status!=204)throw 0};
 // A report is the job link, the reason and the day. Nothing about the person.
+const OOPS='We could not send it. Please try again later.';
 const WHY=[['old','It\'s old'],['closed','It\'s closed'],['money','It asks for money'],['wrong','The details are wrong']],WHAT=[['title','Job title'],['company','Company'],['place','Who can apply'],['hours','Full-time or part-time'],['pay','Pay'],['link','The link'],['other','Something else']],sent=new Set();
 function report(j,o){
  const p=el('p');p.setAttribute('role','status');p.tabIndex=-1;
- const ask=(t,L,f)=>{p.textContent=t;const c=el('div','chips');L.forEach(([k,x])=>{const b=el('button','',x);b.onclick=()=>f(k);c.append(b)});o.replaceChildren(p,c,el('p','hint','We receive the job, the reason and the date. Nothing about you.'))};
+ const ask=(t,L,f)=>{p.textContent=t;const c=el('div','chips');L.forEach(([k,x])=>{const b=el('button','',x);b.onclick=()=>f(k);c.append(b)});o.replaceChildren(p,c,el('p','hint','You help the next person who looks for work. We receive the job, the reason and the date. Nothing about you.'))};
  const say=(...x)=>{p.replaceChildren(...x);o.replaceChildren(p);p.focus({preventScroll:true})};
  const thanks=k=>{const x=['Thank you. We will check it before we change anything.'];if(k=='money'){const l=el('a','','See what to do');l.href='check.html#strange';x.push(' Never pay to get a job. ',l)}say(...x)};
  const send=async(reason,detail)=>{const id=j.u+reason+(detail||'');if(sent.has(id))return thanks(reason);say('Sending…');
-  try{const r=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job:j.u,reason,detail})});if(r.status!=204)throw 0;sent.add(id);thanks(reason)}
-  catch(e){say('We could not send it. Please try again later.')}};
+  try{await tell(j,reason,detail);sent.add(id);thanks(reason)}
+  catch(e){say(OOPS)}};
  ask('What is wrong?',WHY,k=>k=='wrong'?ask('Which detail?',WHAT,d=>send('wrong',d)):send(k))}
 function draw(){
  FLAGS.forEach(k=>$(k).setAttribute('aria-pressed',st[k]));keep('oy-view',st);
  const w=st.q.toLowerCase().split(/\s+/).filter(Boolean),src=st.saved?Object.values(sv):J;
- const m=src.filter(j=>(st.saved||((!j.x||j.x>=today)&&today-j.d<=30))&&w.every(x=>(j.t+' '+j.c).toLowerCase().includes(x))&&(!st.part||/part/i.test(j.e))&&(!st.full||/full/i.test(j.e))&&(!st.many||kind(j)!='one')&&(!st.fresh||(!j.rep&&j.exact&&today-j.d<=10))&&(!st.pay||j.p));
+ const m=src.filter(j=>(st.saved||((!j.x||j.x>=today)&&today-j.d<=35))&&w.every(x=>(j.t+' '+j.c).toLowerCase().includes(x))&&(!st.part||/part/i.test(j.e))&&(!st.full||/full/i.test(j.e))&&(!st.many||kind(j)!='one')&&(!st.fresh||(!j.rep&&j.exact==1&&today-j.d<=10))&&(!st.pay||j.p));
  const N=m.length.toLocaleString('en');
  $('h').textContent=st.saved?'Your saved jobs':st.c?'Open to people in '+place(st.c):'Start with your country';
  $('n').textContent=st.saved?`${N} saved ${m.length==1?'job':'jobs'} on this device`:!st.c?'Choose where you live at the top of the page, and we will show the jobs open to you.':failed?'The jobs could not load. Please refresh the page.':loading&&!J.length?'Loading jobs…':m.length?`${N} ${m.length==1?'job':'jobs'}${loading?' so far, loading more':', newest first'}`:loading?'Loading jobs…':'No jobs match. Try a shorter search or turn off a filter.';
@@ -76,7 +88,7 @@ async function load(){
    const d=Math.floor(IDX.updated/DAY);$('up').textContent=`Last updated ${date(d)}.`+(today-d>1?' The daily update is late, so some jobs may have closed.':'');
    if(IDX.trial){$('pv').hidden=false;$('pv').textContent=`Private test with part of the real jobs, read on ${date(d)}.`}}
   if(me!=turn)return;
-  const parts=c=>Array.from({length:(IDX.places[c]||[0,0])[1]},(_,i)=>c+'-'+i),A=parts(st.c),B=parts('WW'),add=x=>{J=J.concat(x.flat().map(row)).sort((a,b)=>b.d-a.d)};
+  const parts=c=>Array.from({length:(IDX.places[c]||[0,0])[1]},(_,i)=>c+'-'+i),A=parts(st.c),B=parts('WW'),add=x=>{J=J.concat(x.flat().map(row)).sort((a,b)=>(a.exact==3)-(b.exact==3)||b.d-a.d||(a.exact==2)-(b.exact==2))};
   const firstParts=await Promise.all([...A.slice(0,1),...B.slice(0,1)].map(get));if(me!=turn)return;add(firstParts);
   loading=A.length>1||B.length>1;draw();
   for(const f of[...A.slice(1),...B.slice(1)]){const x=await get(f);if(me!=turn)return;add([x]);draw()}

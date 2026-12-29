@@ -3,8 +3,8 @@ import copy
 import update as U
 D = U.DAY; T0 = 20000 * D + 3600
 W = 'the and you with our ' * 8
-def J(id, day, src='H', t='Office Assistant', z=(('FR', 'France'),), c='Acme', x=0, body=''):
-    return U.job(src, id, t, c, T0 + day * D, f'https://{U.HOSTS[src]}/{id}', list(z), 'Full Time', '', W + body, T0 + x * D if x else 0)
+def J(id, day, src='H', t='Office Assistant', z=(('FR', 'France'),), c='Acme', x=0, body='', pay=''):
+    return U.job(src, id, t, c, T0 + day * D, f'https://{U.HOSTS[src]}/{id}', list(z), 'Full Time', pay, W + body, T0 + x * D if x else 0)
 def run(H, day, jobs, first=False):
     g = U.record([j for j in jobs if j], H, T0 + day * D, first)
     return U.build(g, H, T0 + day * D)[0]
@@ -12,17 +12,17 @@ new = lambda: dict(keys={}, counts={})
 ok = lambda c, m: print(('ok    ' if c else 'FAILED ') + m) or c or bad.append(m)
 bad = []
 
-H = new(); ok('FR' not in run(H, 0, [J('a', 0)], True), 'first day: a Himalayas job is not shown, because its age is unknown')
+H = new(); ok('FR' not in run(H, 0, [J('a', 0)], True), 'first day: a Himalayas job without pay is not shown')
 r = run(H, 1, [J('a', 1), J('b', 1, t='Bookkeeper')])['FR']
-ok([(x[0], x[2], x[3]) for x in r] == [('Bookkeeper', 20001, 1)], 'later days: only the job we saw appear is shown, with an exact age')
+ok([(x[0], x[2], x[3]) for x in r] == [('Bookkeeper', 20001, 2)], 'later days: the job we saw appear is new on our page, age not confirmed')
 ok('FR' not in run(H, 20, [J('a', 20)]), 'updating an old listing does not bring it in')
-ok(len(run(H, 31, [J('b', 31, t='Bookkeeper')])['FR']) == 1, 'day 30: still shown')
-ok('FR' not in run(H, 32, [J('b', 32, t='Bookkeeper')]), 'day 31: gone, even if its date was refreshed')
-r = run(H, 33, [J('z', 33)])['FR'][0]
-ok(r[10] == 1 and r[11] == 20000 and r[2] == 20033 and r[3] == 0, 'reposted under a new id: shown, labeled, original first-seen date kept')
-r = run(H, 34, [J('z', 34)])['FR'][0]
+ok(len(run(H, 36, [J('b', 36, t='Bookkeeper')])['FR']) == 1, 'day 35: still shown')
+ok('FR' not in run(H, 37, [J('b', 37, t='Bookkeeper')]), 'day 36: gone, even if its date was refreshed')
+r = run(H, 38, [J('z', 38)])['FR'][0]
+ok(r[10] == 1 and r[11] == 20000 and r[2] == 20038 and r[3] == 0, 'reposted under a new id: shown, labeled, original first-seen date kept')
+r = run(H, 39, [J('z', 39)])['FR'][0]
 ok(r[10] == 1, 'the same repost is counted once')
-ok('FR' not in run(H, 64, [J('z', 64)]), 'a repost also leaves after 30 days')
+ok('FR' not in run(H, 74, [J('z', 74)]), 'a repost also leaves after 35 days')
 H = new(); r = run(H, 0, [J('q', -5, 'J')], True)['FR'][0]; ok(r[3] == 1 and r[2] == 19995, 'Jobicy and Remote OK give the posting date: shown from the first day')
 ok('FR' not in run(new(), 0, [J('a', -1), J('q', 0, 'J')], True), 'a job already on Himalayas on our first day is not shown because another site has it')
 H = new(); run(H, 0, [], True); ok('FR' not in run(H, 1, [J('a', -3)]), 'a job we missed on the first day does not come in as new')
@@ -36,9 +36,16 @@ ok(r[10] == 0, 'a second copy within 3 days is not called a repost')
 H = new(); run(H, 0, [], True); o = run(H, 0, [J('a', 0, z=()), J('b', 0)])
 ok(len(o['WW']) == 1 and 'FR' not in o, 'worldwide and country copies: one row')
 ok('FR' not in run(new(), 0, [J('a', 0, x=-1)], True), 'expired: not shown')
-ok('FR' not in run(new(), 0, [J('a', -31)], True), 'already over 30 days on the first day: not shown')
+ok('FR' not in run(new(), 0, [J('a', -36, pay='x')], True), 'already over 35 days on the first day: not shown')
 H = new(); run(H, 0, [J('a', -40)], True); ok('FR' not in run(H, 1, [J('a', 1)]), 'an old listing refreshed later does not come back as new')
 H = new(); run(H, 0, [J('a', 0)], True); run(H, 91, [J('b', 91, t='X')]); ok(len(H['keys']) == 1, 'records are forgotten 90 days after we last saw the job')
+P = lambda i, day=0, **k: J(f'p{i}', day, t=f'Clerk number {i}', c=k.pop('c', f'Firm {i}'), pay='EUR 10', **k)
+r = run(new(), 0, [P(1), P(2, -8), P(3, body='You must pay a $50 training fee before starting.'), J('n', 0)], True)['FR']
+ok([(x[0], x[3]) for x in r] == [('Clerk number 1', 3)], 'listed before our first day: only if updated in 7 days, with pay and without notes')
+ok(len(run(new(), 0, [P(i, c='Same Ltd') for i in range(9)], True)['FR']) == 3, 'listed before: at most three per company')
+H = new(); run(H, 0, [P(i) for i in range(700)], True); r = run(H, 1, [P(i) for i in range(700)] + [J(f's{i}', 1, t=f'Role {i}') for i in range(1400)] + [J('q', -3, 'J', t='Real date')])['FR']; n = __import__('collections').Counter(x[3] for x in r)
+ok(n == {1: 1, 2: 1000, 3: 500}, 'never more than 1,500 jobs with an age we cannot confirm')
+ok(r[-1][3] == 3 and r[-500][3] == 3, 'jobs listed before come last')
 NOW = __import__('datetime').datetime(2026, 12, 28, 12, tzinfo=__import__('datetime').timezone.utc).timestamp()
 for t, w in (('You must pay a $50 training fee before starting.', 'F'), ('We never ask you to pay a training fee.', ''), ('We cover the application fee.', ''),
              ('Contact us only on WhatsApp.', 'W'), ('Support customers by chat, email and WhatsApp.', ''), ('Please record a short video to apply.', 'V'), ('If you would rather skip the cover letter, send a Loom about your work.', ''), ('You will record a short video for customers each week.', ''), ('Submit your CV and an audio or video introduction, or a short video of yourself.', ''), ('Submit your resume along with a short note (or loom) about a campaign.', ''),
