@@ -7,7 +7,7 @@ def J(id, day, src='H', t='Office Assistant', z=(('FR', 'France'),), c='Acme', x
     return U.job(src, id, t, c, T0 + day * D, f'https://{U.HOSTS[src]}/{id}', list(z), 'Full Time', pay, W + body, T0 + x * D if x else 0)
 def run(H, day, jobs, first=False):
     g = U.record([j for j in jobs if j], H, T0 + day * D, first)
-    return U.build(g, H, T0 + day * D)[0]
+    o = U.build(g, H, T0 + day * D)[0]; o.pop('pool'); return o
 new = lambda: dict(keys={}, counts={})
 ok = lambda c, m: print(('ok    ' if c else 'FAILED ') + m) or c or bad.append(m)
 bad = []
@@ -41,11 +41,16 @@ H = new(); run(H, 0, [J('a', -40)], True); ok('FR' not in run(H, 1, [J('a', 1)])
 H = new(); run(H, 0, [J('a', 0)], True); run(H, 91, [J('b', 91, t='X')]); ok(len(H['keys']) == 1, 'records are forgotten 90 days after we last saw the job')
 P = lambda i, day=0, **k: J(f'p{i}', day, t=f'Clerk number {i}', c=k.pop('c', f'Firm {i}'), pay='EUR 10', **k)
 r = run(new(), 0, [P(1), P(2, -8), P(3, body='You must pay a $50 training fee before starting.'), J('n', 0)], True)['FR']
-ok([(x[0], x[3]) for x in r] == [('Clerk number 1', 3)], 'listed before our first day: only if updated in 7 days, with pay and without notes')
+ok([(x[0], x[3]) for x in r] == [('Clerk number 1', 2)], 'listed before our first day: only if updated in 7 days, with pay and without notes')
 ok(len(run(new(), 0, [P(i, c='Same Ltd') for i in range(9)], True)['FR']) == 3, 'listed before: at most three per company')
-H = new(); run(H, 0, [P(i) for i in range(700)], True); r = run(H, 1, [P(i) for i in range(700)] + [J(f's{i}', 1, t=f'Role {i}') for i in range(1400)] + [J('q', -3, 'J', t='Real date')])['FR']; n = __import__('collections').Counter(x[3] for x in r)
-ok(n == {1: 1, 2: 1000, 3: 500}, 'never more than 1,500 jobs with an age we cannot confirm')
-ok(r[-1][3] == 3 and r[-500][3] == 3, 'jobs listed before come last')
+H = new(); many = [P(i) for i in range(1600)]; r = run(H, 0, many, True)['FR']
+ok(sorted(x[13] for x in r) == list(range(1, 1501)), '1,000 places and 500 waiting')
+was = list(H['pool']); r = run(H, 1, many[5:] + [J(f's{i}', 1, t=f'Role {i}') for i in range(50)] + [J('q', -3, 'J', t='Real date')])['FR']
+gone = [k for k in was if k not in H['pool']]
+ok(H['pool'][:len(was) - len(gone)] == [k for k in was if k in H['pool']], 'the others keep their order when a job closes')
+ok(0 < len(gone) <= 5 and len(H['pool']) == 1500 and sum(x[0].startswith('Role') for x in r) == len(gone), 'a job that closes gives its place to one we saw appear; new jobs push nobody out')
+ok(r[0][3] == 1 and all(x[3] == 2 for x in r[1:]), 'jobs with a date come first')
+ok('FR' not in run(H, 36, many[5:]), 'after 35 days they leave, even if nobody marked them')
 NOW = __import__('datetime').datetime(2026, 12, 28, 12, tzinfo=__import__('datetime').timezone.utc).timestamp()
 for t, w in (('You must pay a $50 training fee before starting.', 'F'), ('We never ask you to pay a training fee.', ''), ('We cover the application fee.', ''),
              ('Contact us only on WhatsApp.', 'W'), ('Support customers by chat, email and WhatsApp.', ''), ('Please record a short video to apply.', 'V'), ('If you would rather skip the cover letter, send a Loom about your work.', ''), ('You will record a short video for customers each week.', ''), ('Submit your CV and an audio or video introduction, or a short video of yourself.', ''), ('Submit your resume along with a short note (or loom) about a campaign.', ''),

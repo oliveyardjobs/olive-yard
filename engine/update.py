@@ -12,8 +12,8 @@ from datetime import datetime, timezone
 
 DAY = 86400
 MAX_AGE = 35          # days a listing stays on the page
-MAX_UNSURE = 1500     # most jobs on the page whose age we can't confirm, from all sources together
-MAX_OLDER = 500       # of those, most that were already listed on our first day
+PLACES = 1000         # most jobs on the page whose age we can't confirm, from all sources together
+SPARE = 500           # jobs waiting: one takes the place of a job that people mark as old
 REPOST_GAP = 3        # a new listing id counts as a repost after this many days
 START = 20813         # Dec 26, 2026, the first day of our record
 FORGET = 90           # drop a record this many days after we last saw the job
@@ -288,10 +288,10 @@ def appeared(e, start):
 
 
 def build(groups, H, now):
-    """One row per job. Fourth value: 1 = exact date, 0 = "or earlier", 2 = new on our page, 3 = already listed before; 2 and 3: age not confirmed. Returns {country code or 'WW': [rows, newest first]} and the evidence for every note."""
+    """One row per job. Fourth value: 1 = exact date, 0 = "or earlier", 2 = age not confirmed (then the last value is its place). Returns {country code or 'WW': [rows, newest first]} and the evidence for every note."""
     today, out, seen, evidence = int(now // DAY), collections.defaultdict(list), collections.defaultdict(set), []
     order = {'H': 0, 'J': 1, 'R': 2}
-    cards, unsure, older, firm, hidden = [], [], [], collections.Counter(), 0
+    cards, maybe, new, older, had = [], {}, [], [], set(H.get('pool', []))
     for k, g in groups.items():
         first, _, exact, reposts, last, _ = H['keys'][k]
         g = [j for j in g if not j['x'] or j['x'] > now]
@@ -300,28 +300,33 @@ def build(groups, H, now):
         j = min(g, key=lambda j: (order[j['s']], -j['d']))
         found = {}
         for x in g: found.update(x['n'])
-        kind, day = exact, last if reposts else first
-        if not reposts and not dated(H['keys'][k]):
-            kind = 2 if appeared(H['keys'][k], H['start']) else 3
-            if kind == 3:
-                day = max(int(x['d'] // DAY) for x in g)
-                if found or not j['p'] or today - day > 7:
-                    hidden += 1
-                    continue
-        row = [j['t'], j['c'], day, kind, j['w'], j['u'].split('/', 3)[3], j['e'], j['p'], j['s'], j['x'] // DAY, reposts, first, ''.join(sorted(found))]
-        (older if kind == 3 else unsure if kind == 2 else cards).append((j, row, found))
-    for L in (unsure, older): L.sort(key=lambda c: (-c[1][2], -c[0]['d'], c[1][1], c[1][0]))
-    few = []
-    for c in older:                     # at most three from the same company
-        firm[norm(c[1][1])] += 1
-        if firm[norm(c[1][1])] <= 3 and len(few) < MAX_OLDER: few.append(c)
-    new = unsure[:MAX_UNSURE - len(few)]
-    if len(H['keys']) > 99: print(f'Age: {len(cards):,} with a date, {len(new):,} new on our page, {len(few):,} listed before; {hidden + len(older) - len(few) + len(unsure) - len(new):,} jobs left out')
-    cards += new + few
+        unsure = not reposts and not dated(H['keys'][k])
+        row = [j['t'], j['c'], last if reposts else first, 2 if unsure else exact, j['w'], j['u'].split('/', 3)[3], j['e'], j['p'], j['s'], j['x'] // DAY, reposts, first, ''.join(sorted(found))]
+        if not unsure:
+            cards.append((j, row, found))
+            continue
+        maybe[k] = (j, row, found)
+        if k in had: continue
+        if appeared(H['keys'][k], H['start']): new.append(k)
+        elif not found and j['p'] and today - max(int(x['d'] // DAY) for x in g) <= 7: older.append(k)
+    # Jobs whose age we can't confirm keep their place until they leave. Then others take the empty places.
+    pool = [k for k in H.get('pool', []) if k in maybe]
+    order = lambda k: (-maybe[k][1][2], -maybe[k][0]['d'], maybe[k][1][1], maybe[k][1][0])
+    stay, firm, late = len(pool), collections.Counter(), set(older)
+    for k in sorted(new, key=order) + sorted(older, key=order):
+        if len(pool) >= PLACES + SPARE: break
+        if k in late:       # at most three from the same company
+            firm[norm(maybe[k][1][1])] += 1
+            if firm[norm(maybe[k][1][1])] > 3: continue
+        pool.append(k)
+    H['pool'] = pool
+    if len(H['keys']) > 99: print(f'Age: {len(cards):,} with a date; age not confirmed: {min(len(pool), PLACES):,} places used, {max(0, len(pool) - PLACES):,} waiting ({stay:,} stayed, {len(pool) - stay:,} came in)')
+    for n, k in enumerate(pool, 1): maybe[k][1].append(n); cards.append(maybe[k])
     for j, row, found in cards:
         for n, s in found.items(): evidence.append(dict(note=n, sentence=s, job=j['t'], company=j['c'], link=j['u'], day=today))
-    cards.sort(key=lambda c: (c[1][3] == 3, -c[1][2], c[1][3] == 2, -c[0]['d'], c[1][1], c[1][0]))
+    cards.sort(key=lambda c: (c[1][3] == 2, -c[1][2], -c[0]['d'], c[1][1], c[1][0]))
     cards = [c[:2] for c in cards]
+    out['pool'] = [[urllib.parse.urlsplit(maybe[k][0]['u']).netloc + urllib.parse.urlsplit(maybe[k][0]['u']).path for k in pool]]
     for world in (True, False):
         for j, row in cards:
             if (not j['z']) != world: continue
@@ -337,6 +342,7 @@ def write(out, folder, now, counts, trial=False):
     tmp = folder + '.new'
     shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
     idx = dict(updated=int(now), places={}, sources=counts, trial=bool(trial))
+    with open(f'{tmp}/pool.json', 'w') as f: json.dump(out.pop('pool', [[]])[0], f, separators=(',', ':'))
     for c, rows in out.items():
         parts = [rows[i:i + CHUNK] for i in range(0, len(rows), CHUNK)]
         idx['places'][c] = [len(rows), len(parts)]
