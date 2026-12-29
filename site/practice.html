@@ -12,15 +12,16 @@
 <h2>1. Make it about your job</h2>
 <p class="hint">Optional. Leave it empty to practice with general questions.</p>
 <div class="fill"><label>Job<input data-fill="job" data-empty="[job]" maxlength="200" autocomplete="off"></label><label>Company<input data-fill="co" data-empty="[company]" maxlength="200" autocomplete="off"></label></div>
-<label>Paste from the job ad<textarea id="ad" data-fill="ad" data-empty="[paste the job ad]" rows="5" autocomplete="off" aria-describedby="adh"></textarea></label>
-<p id="adh" class="hint">Copy the part that says what you'll do or what they want. Paste it here as it is.</p>
-<div id="got" hidden><p id="gotn" class="hint" role="status"></p><ul id="lines" class="lines"></ul></div>
+<label>Paste the job ad<textarea id="ad" data-fill="ad" data-empty="[paste the job ad]" rows="5" autocomplete="off" aria-describedby="adh"></textarea></label>
+<p id="adh" class="hint">Copy the whole ad and paste it here. We look for the tasks, so you don't have to choose.</p>
+<p id="gotn" class="how" role="status"></p>
 <h2>2. Practice</h2>
-<div id="pr" class="exp"><p id="num" class="hint"></p><p id="qq" class="q" aria-live="polite"></p><p id="tip" class="hint"></p><p id="time" class="time" hidden>0:00</p><video id="vid" playsinline hidden></video><p id="how" class="how" role="status">Click <b>Start</b> to see your first question.</p><div class="tools"><button class="sv on" id="go">Start</button><button class="sv on" id="rec" hidden>Record myself</button><button class="sv on" id="stop" hidden>Stop</button><button class="sv on" id="watch" hidden>Watch</button><button class="sv" id="again" hidden>Record again</button><button class="sv" id="keep" hidden>Save this video</button><button class="sv" id="next" hidden>Next question</button><button class="sv" id="end" hidden>Finish and see my videos</button></div>
+<div id="pr" class="exp"><p id="num" class="hint"></p><p id="qq" class="q" aria-live="polite"></p><p id="tip" class="hint"></p><div id="inc" class="inc" hidden><p>Try to include</p><ul><li>The situation</li><li>What you had to do</li><li>What you did yourself</li><li>The result, and what you learned</li><li>Keep it short, and use your natural voice</li></ul></div><p id="time" class="time" hidden>0:00</p><video id="vid" playsinline hidden></video><p id="how" class="how" role="status">Click <b>Start</b> to see your first question.</p><div class="tools"><button class="sv on" id="go">Start</button><button class="sv on" id="rec" hidden>Record myself</button><button class="sv on" id="stop" hidden>Stop</button><button class="sv on" id="watch" hidden>Watch</button><button class="sv" id="again" hidden>Record again</button><button class="sv" id="keep" hidden>Save this video</button><button class="sv" id="next" hidden>Next question</button><button class="sv" id="end" hidden>Finish and see my videos</button></div>
 <div id="all" hidden></div>
 <fieldset id="self" hidden><legend>Did your answer have this?</legend><label><input type="checkbox"> The situation</label><label><input type="checkbox"> What you had to do</label><label><input type="checkbox"> What you did yourself</label><label><input type="checkbox"> The result, and what you learned</label><label><input type="checkbox"> Short, and in your natural voice</label></fieldset></div>
-<p class="hint">The general questions and the list come from the <a href="https://nationalcareers.service.gov.uk/careers-advice/top-10-interview-questions" target="_blank" rel="noopener">common questions</a> and <a href="https://nationalcareers.service.gov.uk/careers-advice/interview-advice/the-star-method" target="_blank" rel="noopener">STAR method</a> pages of the National Careers Service, UK government. The questions about your job are ours. They follow the same advice: show, with real examples, that you have the skills in the job ad. Last checked: December 27, 2026.</p>
-<h2>Before the interview</h2>
+<div class="picks two" hidden><button class="pick" data-p="before" aria-expanded="false" aria-controls="p-before"><svg class="sc" viewBox="0 0 240 132" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g opacity=".8"><path fill="var(--far)" d="M0 132V82l34-28 34 28v50z"/><path fill="var(--far)" d="M182 70h58v62h-58z"/></g><path fill="var(--b)" d="M58 132V70l50-40 50 40v62z"/><path fill="var(--c)" d="M92 82h32v50H92z"/><circle cx="117" cy="109" r="2.6" fill="var(--w)"/><path fill="var(--w)" d="M164 60h46v56h-46z"/><path d="M173 74h28M173 86h28M173 98h18" stroke="var(--c)" stroke-width="3.6"/></svg><span>Before the interview<small>What to prepare</small></span></button><button class="pick" data-p="ai" aria-expanded="false" aria-controls="p-ai"><svg class="sc" viewBox="0 0 240 132" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g opacity=".8"><path fill="var(--far)" d="M0 132V82l34-28 34 28v50z"/><path fill="var(--far)" d="M182 70h58v62h-58z"/></g><path fill="var(--a)" d="M40 132V76l46-38 46 38v56z"/><path fill="var(--w)" d="M62 80h48v36H62z"/><g fill="var(--c)" transform="translate(86 116) scale(1.4)"><circle cx="0" cy="-21" r="5.2"/><path d="M-7 0v-9a7 7 0 0 1 14 0V0z"/></g><path fill="var(--w)" d="M138 24h70v32h-52l-10 11V56h-8z"/><path d="M150 40h44" stroke="var(--c)" stroke-width="3.6"/><path fill="var(--c)" d="M150 80h62v42h-62z"/><path d="M162 94h36M162 106h24" stroke="var(--w)" stroke-width="3.6"/></svg><span>Practice with an AI you already use<small>Get feedback on your answers</small></span></button></div>
+<div id="help">
+<section id="p-before"><h2 tabindex="-1">Before the interview</h2>
 <ul>
 <li>Read the job ad again and note the skills they want. Look at the company’s website. <span class="src">Source: <a href="https://nationalcareers.service.gov.uk/careers-advice/interview-advice/interview-advice" target="_blank" rel="noopener">National Careers Service, UK government</a></span></li>
 <li>Prepare 2 or 3 examples from work, home or volunteering. <span class="src">Source: <a href="https://nationalcareers.service.gov.uk/careers-advice/top-10-interview-questions" target="_blank" rel="noopener">National Careers Service, UK government</a>; <a href="https://nationalcareers.service.gov.uk/careers-advice/interview-advice/the-star-method" target="_blank" rel="noopener">National Careers Service, UK government</a></span></li>
@@ -28,7 +29,8 @@
 <li>Practice with someone you trust. <span class="src">Source: <a href="https://nationalcareers.service.gov.uk/careers-advice/interview-advice/interview-advice" target="_blank" rel="noopener">National Careers Service, UK government</a></span></li>
 <li>For a video call, test your computer and internet, and be ready 5 to 10 minutes early. <span class="src">Source: <a href="https://nationalcareers.service.gov.uk/careers-advice/interview-advice/interview-advice" target="_blank" rel="noopener">National Careers Service, UK government</a></span></li>
 </ul>
-<h2>Practice with an AI you already use</h2>
+</section>
+<section id="p-ai"><h2 tabindex="-1">Practice with an AI you already use</h2>
 <p>Paste this text into it. It will ask you questions and give you feedback. Don’t share your ID, bank details or anything private.</p>
 <p class="hint">What you typed and pasted at the top is already in the text.</p>
 <pre id="ai" class="tx" tabindex="0" aria-label="Text to copy">You are the interviewer for the {job} position at {co}. Help me practice.
@@ -44,5 +46,8 @@ Here is what the job ad says:
 {ad}
 
 Start with the first question.</pre><button class="sv" data-copy="ai">Copy this text</button><span class="ok" aria-live="polite"></span>
+</section>
+</div>
+<p class="hint">The general questions and the list come from the <a href="https://nationalcareers.service.gov.uk/careers-advice/top-10-interview-questions" target="_blank" rel="noopener">common questions</a> and <a href="https://nationalcareers.service.gov.uk/careers-advice/interview-advice/the-star-method" target="_blank" rel="noopener">STAR method</a> pages of the National Careers Service, UK government. The questions about your job are ours. They follow the same advice: show, with real examples, that you have the skills in the job ad. Last checked: December 27, 2026.</p>
 <p class="hint">Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>.</p>
-</main><script src="practice.js"></script></body></html>
+</main><script src="practice.js"></script><script src="scene.js"></script></body></html>

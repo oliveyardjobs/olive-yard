@@ -16,26 +16,29 @@ function file(j){
 // Google's own link for adding an event: 9:00 to 9:30 on that day, where the person is.
 function google(j){const [y,m,d]=j.fu.split('-').map(Number),z=Intl.DateTimeFormat().resolvedOptions().timeZone,f=t=>new Date(y,m-1,d,9,t).toISOString().replace(/[-:]|\.\d+/g,'');
  return 'https://calendar.google.com/calendar/r/eventedit?'+new URLSearchParams({action:'TEMPLATE',text:`Follow up: ${j.t}, ${j.c}`,dates:f(0)+'/'+f(30),stz:z,etz:z,details:j.u})}
-function calendar(j,box){
- const p=el('p','how');p.setAttribute('role','status');box.hidden=false;box.replaceChildren(p);
- if(!isDate(j.fu||'')){p.textContent='First choose a date in “Follow up on”, just above. Then click Add to my calendar again.';return}
- p.textContent='Which calendar do you use?';
- const t=el('div','tools'),g=el('a','sv','Google Calendar'),o=el('button','sv','Apple, Outlook or other');g.href=google(j);g.target='_blank';g.rel='noopener noreferrer';
- g.onclick=()=>{p.textContent='Google Calendar opens in a new tab, with the job and date filled in. Click Save there.'};
- o.onclick=()=>{file(j);p.textContent='Now open the file you just downloaded. It opens in the calendar app of your device. Click Add or Save there.'};
- t.append(g,o);box.append(t,el('p','hint','If you choose Google, the job, its link and the date go to Google. Nothing is sent to us.'))}
+// A small window in the middle of the screen, so nobody misses the choice.
+function calendar(j,date){
+ const D=el('dialog','win'),h=el('h2'),p=el('p','how'),b=el('div','big2'),x=el('button','sv','Close');p.setAttribute('role','status');h.id='wh';D.setAttribute('aria-labelledby','wh');
+ x.onclick=()=>D.close();D.onclick=e=>{const r=D.getBoundingClientRect();if(e.target==D&&e.detail&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))D.close()};D.onclose=()=>D.remove();D.append(h,p,b,x);document.body.append(D);
+ const day=()=>{h.textContent='When do you want to follow up?';const l=el('label','','Follow up on'),i=el('input'),n=el('button','sv on','Next');i.type='date';l.append(i);
+  n.onclick=()=>{if(!isDate(i.value)){p.textContent='Choose a date first.';i.focus();return}j.fu=date.value=i.value;keep();which()};b.replaceChildren(l,n)};
+ const which=()=>{h.textContent='Which calendar do you use?';p.textContent='';const g=el('a','sv on','Google Calendar'),o=el('button','sv on','Apple, Outlook or other');g.href=google(j);g.target='_blank';g.rel='noopener noreferrer';
+  g.onclick=()=>{p.textContent='Google Calendar opens in a new tab, with the job and date filled in. Click Save there.'};
+  o.onclick=()=>{file(j);p.textContent='Now open the file you just downloaded. It opens in the calendar app of your device. Click Add or Save there.'};
+  b.replaceChildren(g,o,el('p','hint','If you choose Google, the job, its link and the date go to Google. Nothing is sent to us.'));g.focus()};
+ D.showModal();isDate(j.fu||'')?which():day()}
 const TIP={Saved:'Did you apply? Click Applied.',Applied:'Choose a day to follow up. Then click Add to my calendar.',Interview:'Write the date of your interview. Then click Practice for this job.',Answer:'Write what they told you in My notes.'};
 function card(u,j){
  const s=STEPS.includes(j.st)?j.st:'Saved',a=el('article','app');j.on=j.on||{};
  a.append(el('h2','',j.t),el('p','co',j.c));
  const r=el('div','chips');STEPS.forEach(x=>{const b=el('button','',x);b.setAttribute('aria-pressed',x==s);b.onclick=()=>{j.st=x;j.on[x]=j.on[x]||iso();keep();draw(u,x)};r.append(b)});a.append(r,el('p','how',TIP[s]));
- const cal=el('div','exp');cal.hidden=true;const g=el('div','fill');g.append(field(WHEN[s],'date',j.on[s],v=>{j.on[s]=isDate(v)?v:''}),field('Follow up on','date',j.fu,v=>{j.fu=isDate(v)?v:'';cal.hidden=true}));a.append(g,field('My notes','area',j.no,v=>{j.no=v.slice(0,2000)}));
+ const fu=field('Follow up on','date',j.fu,v=>{j.fu=isDate(v)?v:''}),g=el('div','fill');g.append(field(WHEN[s],'date',j.on[s],v=>{j.on[s]=isDate(v)?v:''}),fu);a.append(g,field('My notes','area',j.no,v=>{j.no=v.slice(0,2000)}));
  const t=el('div','tools'),k=el('a','go','See job on '+(site(u)||['',''])[1]);k.href=u;k.target='_blank';k.rel='noopener';
- const c=el('button','sv','Add to my calendar');c.onclick=()=>calendar(j,cal);
+ const c=el('button','sv','Add to my calendar');c.onclick=()=>calendar(j,fu.querySelector('input'));
  const m=el('a','sv','Messages to copy');m.href='messages.html#'+MSG[s];m.onclick=()=>{try{localStorage.setItem('oy-msg',JSON.stringify({t:j.t,c:j.c}))}catch(e){}};
  const p=el('a','sv','Practice for this job');p.href='practice.html';p.onclick=()=>{try{localStorage.setItem('oy-practice',JSON.stringify({t:j.t,c:j.c}))}catch(e){}};
  const x=el('button','sv','Remove');x.setAttribute('aria-label','Remove '+j.t);x.onclick=()=>{if(x.dataset.sure){delete sv[u];keep();draw();$('count').focus?.()}else{x.dataset.sure=1;x.textContent='Remove it?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Remove'},4000)}};
- t.append(k,c,p,m,x);a.append(t,cal);return a}
+ t.append(k,c,p,m,x);a.append(t);return a}
 function draw(u,step){
  const L=Object.entries(sv).filter(([k,j])=>j&&site(k)),o=j=>-Math.max(0,STEPS.indexOf(j.st));
  L.sort((a,b)=>o(a[1])-o(b[1])||String(b[1].on?.[b[1].st]||'').localeCompare(String(a[1].on?.[a[1].st]||'')));
