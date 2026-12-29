@@ -15,6 +15,13 @@ const NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
 const COUNTRIES = 'US GB CA MX FR ES DE IT PT IE BE NL CH AT PL CZ SK HU RO BG GR HR RS SI SE NO DK FI IS EE LV LT UA TR MA DZ TN EG NG KE GH ZA ET UG TZ SN CI CM IN PK BD LK NP PH ID MY SG TH VN CN JP KR TW HK AU NZ BR AR CL CO PE VE EC BO PY UY CR PA GT HN SV NI DO CU PR JM TT IL AE SA QA LB JO AM GE KZ'.split(' ').map(c => NAMES.of(c)).concat('USA', 'UK', 'Czech Republic', 'Philippines', 'Netherlands');
 const country = t => COUNTRIES.find(c => new RegExp(`(^|[^\\p{L}])${c}([^\\p{L}]|$)`, 'u').test(t.slice(0, 250)));
 const volunteer = t => /volunt|non.?profit|association|charit|church|communit/i.test(t);
+// One sentence in the other language they speak well, written by us.
+const SAY = { Spanish: 'También trabajo en español.', French: 'Je travaille aussi en français.', German: 'Ich arbeite auch auf Deutsch.', Italian: 'Lavoro anche in italiano.', Portuguese: 'Também trabalho em português.', Dutch: 'Ik werk ook in het Nederlands.' };
+const extra = t => {
+  const lines = t.split(/\n|(?<=\.)\s/).filter(l => /language|bilingual|fluent|native|speak|english/i.test(l)).join('\n');
+  const L = Object.keys(SAY).map(l => [lines.search(new RegExp(`\\b${l}\\b`, 'i')), l]).filter(([i, l]) => i >= 0 && !new RegExp(`(some|basic|beginner|learning|elementary|little|A1|A2)\\W+${l}|${l}\\W{0,4}(basic|beginner|elementary|learning|A1|A2)`, 'i').test(lines));
+  return L.length ? SAY[L.sort((a, b) => a[0] - b[0])[0][1]] : '';
+};
 const GAP = /[^.!?\n]*\b(not (?:specified|mentioned|listed|provided|stated|given)|no information|no volunteer|(?:did not|didn't|do not|don't) (?:lead|have|mention)|won't mention|a country (?:where|not|that))\b[^.!?\n]*[.!?]?/gi;
 
 const RULES = (minutes, text) => `You write the words a job seeker says in a general ${minutes}-minute introduction video for recruiters. You receive the text of their resume. Your answer is read aloud exactly as you write it.
@@ -35,7 +42,7 @@ LEAVE OUT
 - Lists of qualities, such as "detail-oriented" or "goal-oriented", and basics such as "internet". Show how they work through what they did.
 
 ORDER, one short paragraph each
-1. "Hi, I'm" and their first and last name, once in the whole script, in normal letters even if the resume uses capitals. ${country(text) ? `Then say that they live in ${country(text)}.` : 'Say nothing about where they live.'} Then the languages they speak, if the resume lists them. If they speak a language other than English, choose the one they speak best and add one short, correct sentence written in that same language, saying that they also work in it, without their name. For Spanish: También trabajo en español.
+1. "Hi, I'm" and their first and last name, once in the whole script, in normal letters even if the resume uses capitals. ${country(text) ? `Then say that they live in ${country(text)}.` : 'Say nothing about where they live.'} Then the languages they speak, if the resume lists them.${extra(text) ? ` Then this exact sentence: ${extra(text)}` : ' Write everything in English.'}
 2. Their most recent work, and what they do or did there. Use the present tense only if it says current, present or today. If it has an end date, use the past tense.
 3. The two or three strongest results from paid work, with the numbers from the resume. Leading people, creating something new and solving a problem are strong. Small sums and routine tasks are not.
 4. Earlier work, in one or two sentences.
