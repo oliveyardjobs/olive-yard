@@ -8,7 +8,7 @@ function open(k,move){B.forEach(b=>{const on=b.dataset.p==k;b.setAttribute('aria
  document.dispatchEvent(new CustomEvent('pick',{detail:k}));if(s&&move)go(s.querySelector('h2'))}
 if(B.length){const first=$('help').dataset.open||'';box.hidden=false;
  B.forEach(b=>{b.onclick=()=>{open(b.dataset.p,true);try{history.replaceState(null,'','#'+b.dataset.p)}catch(e){}}});
- const hash=()=>{const h=location.hash.slice(1),d=h=='telegram'&&$('telegram');if(d){open('found');d.open=true;d.scrollIntoView()}else if(B.some(b=>b.dataset.p==h))open(h,true);else open(first)};
+ const hash=()=>{const h=location.hash.slice(1),d=/^(telegram|age|labels)$/.test(h)&&$(h);if(d){open('found');d.open=true;d.scrollIntoView()}else if(B.some(b=>b.dataset.p==h))open(h,true);else open(first)};
  hash();addEventListener('hashchange',hash)}
 // One step at a time.
 document.querySelectorAll('.walk').forEach(w=>{const S=[...w.querySelectorAll('.step')],T=S.map(s=>s.querySelector('h2').textContent);let at=0;

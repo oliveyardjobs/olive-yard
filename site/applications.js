@@ -27,7 +27,7 @@ function calendar(j,date){
   o.onclick=()=>{file(j);p.textContent='Now open the file you just downloaded. It opens in the calendar app of your device. Click Add or Save there.'};
   b.replaceChildren(g,o,el('p','hint','If you choose Google, the job, its link and the date go to Google. Nothing is sent to us.'));g.focus()};
  D.showModal();isDate(j.fu||'')?which():day()}
-const TIP={Saved:'Did you apply? Click Applied.',Applied:'Choose a day to follow up. Then click Add to my calendar.',Interview:'Write the date of your interview. Then click Practice for this job.',Answer:'Write what they told you in My notes.'};
+const TIP={Saved:'Not yet applied? Start with Write a cover letter. Already applied? Click Applied.',Applied:'Choose a day to follow up. Then click Add to my calendar.',Interview:'Write the date of your interview. Then click Practice for this job.',Answer:'Write what they told you in My notes.'};
 function card(u,j){
  const s=STEPS.includes(j.st)?j.st:'Saved',a=el('article','app');j.on=j.on||{};
  a.append(el('h2','',j.t),el('p','co',j.c));
@@ -37,8 +37,9 @@ function card(u,j){
  const c=el('button','sv','Add to my calendar');c.onclick=()=>calendar(j,fu.querySelector('input'));
  const m=el('a','sv','Messages to copy');m.href='messages.html#'+MSG[s];m.onclick=()=>{try{localStorage.setItem('oy-msg',JSON.stringify({t:j.t,c:j.c}))}catch(e){}};
  const p=el('a','sv','Practice for this job');p.href='practice.html';p.onclick=()=>{try{localStorage.setItem('oy-practice',JSON.stringify({t:j.t,c:j.c}))}catch(e){}};
+ const w=el('a','sv','Write a cover letter');w.href='letter.html';w.onclick=()=>{try{localStorage.setItem('oy-letter',JSON.stringify({t:j.t,c:j.c,s:(site(u)||['',''])[1]}))}catch(e){}};
  const x=el('button','sv','Remove');x.setAttribute('aria-label','Remove '+j.t);x.onclick=()=>{if(x.dataset.sure){delete sv[u];keep();draw();$('count').focus?.()}else{x.dataset.sure=1;x.textContent='Remove it?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Remove'},4000)}};
- t.append(k,c,p,m,x);a.append(t);return a}
+ t.append(k,w,c,p,m,x);a.append(t);return a}
 function draw(u,step){
  const L=Object.entries(sv).filter(([k,j])=>j&&site(k)),o=j=>-Math.max(0,STEPS.indexOf(j.st));
  L.sort((a,b)=>o(a[1])-o(b[1])||String(b[1].on?.[b[1].st]||'').localeCompare(String(a[1].on?.[a[1].st]||'')));

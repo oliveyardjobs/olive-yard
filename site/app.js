@@ -51,7 +51,7 @@ function card(j){
  if(n.length){const c=el('div','ck big'),u=el('ul');c.append(el('h3','','Check before you apply'));n.forEach(x=>{const l=el('li','',Array.isArray(x)?x[0]+' ':x);if(Array.isArray(x)){const k=el('a','','Why we show this');k.href='check.html#'+x[1];l.append(k)}u.append(l)});c.append(u);a.append(c)}
  if(j.exact>1){const y=el('div','aq');older(j,y);a.append(y)}
  const z=el('div','ck f'),q=el('button','lk','Something wrong with this listing?'),o=el('div','exp rp');o.hidden=true;q.setAttribute('aria-expanded','false');q.onclick=()=>{o.hidden=!o.hidden;q.setAttribute('aria-expanded',!o.hidden);if(!o.hidden)report(j,o)};
- z.append(el('span','','Found on a job board. Confirm on the company site.'),q);a.append(z,o);
+ const w=el('span','','Found on a job board. '),h=el('a','','Confirm on the company site.');h.href='check.html#found';w.append(h);z.append(w,q);a.append(z,o);
  return a}
 // We can't confirm the age of these jobs, so we ask the person who opens one.
 function older(j,o){
@@ -72,7 +72,7 @@ function report(j,o){
  const send=async(reason,detail)=>{const id=j.u+reason+(detail||'');if(sent.has(id))return thanks(reason);say('Sending…');
   try{await tell(j,reason,detail);sent.add(id);thanks(reason)}
   catch(e){say(OOPS)}};
- ask('What is wrong?',WHY,k=>k=='wrong'?ask('Which detail?',WHAT,d=>send('wrong',d)):send(k))}
+ ask('What is wrong?',WHY.filter(x=>j.exact!=2||x[0]!='old'),k=>k=='wrong'?ask('Which detail?',WHAT,d=>send('wrong',d)):send(k))}
 const path=u=>{const x=new URL(u);return x.host+x.pathname};
 function draw(){
  FLAGS.forEach(k=>$(k).setAttribute('aria-pressed',st[k]));keep('oy-view',st);
