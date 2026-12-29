@@ -6,7 +6,7 @@ const keep=()=>{try{localStorage.setItem('oy-saved',JSON.stringify(sv));return t
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let timer;const say=x=>{$('said').textContent=x;clearTimeout(timer);timer=setTimeout(()=>$('said').textContent='',6000)};
 const down=(name,type,text)=>{const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)};
-const site=u=>{try{const x=new URL(u);return x.protocol=='https:'&&SITES[x.hostname]||null}catch(e){return null}};
+const site=u=>{try{const x=new URL(u);return x.protocol=='mailto:'?['C','']:x.protocol!='https:'?null:SITES[x.hostname]||['C','the company site']}catch(e){return null}};
 function field(name,type,val,set){const l=el('label','',name),i=el(type=='area'?'textarea':'input');if(type=='area')i.rows=2;else i.type=type;i.maxLength=2000;i.value=val||'';i.onchange=()=>{set(i.value);keep()};l.append(i);return l}
 const ics=x=>String(x).replace(/\\/g,'\\\\').replace(/[,;]/g,'\\$&').replace(/\r?\n/g,'\\n');
 function file(j){
@@ -33,11 +33,11 @@ function card(u,j){
  a.append(el('h2','',j.t),el('p','co',j.c));
  const r=el('div','chips');STEPS.forEach(x=>{const b=el('button','',x);b.setAttribute('aria-pressed',x==s);b.onclick=()=>{j.st=x;j.on[x]=j.on[x]||iso();keep();draw(u,x)};r.append(b)});a.append(r,el('p','how',TIP[s]));
  const fu=field('Follow up on','date',j.fu,v=>{j.fu=isDate(v)?v:''}),g=el('div','fill');g.append(field(WHEN[s],'date',j.on[s],v=>{j.on[s]=isDate(v)?v:''}),fu);a.append(g,field('My notes','area',j.no,v=>{j.no=v.slice(0,2000)}));
- const t=el('div','tools'),k=el('a','go','See job on '+(site(u)||['',''])[1]);k.href=u;k.target='_blank';k.rel='noopener';
+ const t=el('div','tools'),k=el('a','go',u.startsWith('mailto:')?'Apply by email':'See job on '+(site(u)||['',''])[1]);k.href=u;k.target='_blank';k.rel='noopener';
  const c=el('button','sv','Add to my calendar');c.onclick=()=>calendar(j,fu.querySelector('input'));
  const m=el('a','sv','Messages to copy');m.href='messages.html#'+MSG[s];m.onclick=()=>{try{localStorage.setItem('oy-msg',JSON.stringify({t:j.t,c:j.c}))}catch(e){}};
  const p=el('a','sv','Practice for this job');p.href='practice.html';p.onclick=()=>{try{localStorage.setItem('oy-practice',JSON.stringify({t:j.t,c:j.c}))}catch(e){}};
- const w=el('a','sv','Write a cover letter');w.href='letter.html';w.onclick=()=>{try{localStorage.setItem('oy-letter',JSON.stringify({t:j.t,c:j.c,s:(site(u)||['',''])[1]}))}catch(e){}};
+ const w=el('a','sv','Write a cover letter');w.href='letter.html';w.onclick=()=>{try{localStorage.setItem('oy-letter',JSON.stringify({t:j.t,c:j.c,s:(site(u)||['C'])[0]=='C'?'Olive Yard':site(u)[1]}))}catch(e){}};
  const x=el('button','sv','Remove');x.setAttribute('aria-label','Remove '+j.t);x.onclick=()=>{if(x.dataset.sure){delete sv[u];keep();draw();$('count').focus?.()}else{x.dataset.sure=1;x.textContent='Remove it?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Remove'},4000)}};
  t.append(k,w,c,p,m,x);a.append(t);return a}
 function draw(u,step){

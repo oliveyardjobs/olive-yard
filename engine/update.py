@@ -21,7 +21,7 @@ CHUNK = 8000          # jobs per data file
 MAX_IDS = 40
 UA = 'OliveYardJobs/1.0 (+https://oliveyardjobs.com)'
 HOSTS = {'H': 'himalayas.app', 'J': 'jobicy.com', 'R': 'remoteok.com'}
-NAMES = {'H': 'Himalayas', 'J': 'Jobicy', 'R': 'Remote OK'}
+NAMES = {'H': 'Himalayas', 'J': 'Jobicy', 'R': 'Remote OK', 'C': 'Sent by companies'}
 
 EUR = 'AL AD AT BY BE BA BG HR CY CZ DK EE FO FI FR DE GI GR HU IS IE IT XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO SM RS SK SI ES SE CH UA GB'.split()
 MEA = 'DZ AO BH BJ BW BF BI CM CV CF TD KM CD CG CI DJ EG GQ ER SZ ET GA GM GH GN GW IR IQ IL JO KE KW LB LS LR LY MG MW ML MR MU MA MZ NA NE NG OM PS QA RW SA SN SC SL SO ZA SS SD SY TZ TG TN TR UG AE YE ZM ZW'.split()
@@ -238,6 +238,24 @@ def remoteok(codes):
             yield job('R', j['id'], j['position'], j['company'], int(j['epoch']), j['url'], r, '', '', text(j['description']))
 
 
+def company(codes, file=os.path.join(os.path.dirname(__file__), 'company_jobs.json')):
+    """Jobs that companies sent us, added by hand after we checked who sent them.
+    {id, title, company, published: YYYY-MM-DD, places: [country names, or empty for worldwide], type, pay, apply: https link or email, text}"""
+    with open(file, encoding='utf-8') as f: rows = json.load(f)
+    for x in rows:
+        try:
+            a, body = x['apply'].strip(), text(x['text'])
+            mail = re.fullmatch(r'[\w.+-]+@[\w-]+(\.[\w-]+)+', a)
+            if not mail and urllib.parse.urlsplit(a).scheme != 'https': raise ValueError('the way to apply must be an https link or an email')
+            if not english(body): raise ValueError('the text must be in English')
+            pl = sorted({(codes[p.lower()], p) for p in x['places']})
+            yield dict(s='C', id=re.sub(r'[^a-z0-9-]', '', x['id'].lower()), t=text(x['title'])[:160], c=text(x['company'])[:90], d=int(datetime.fromisoformat(x['published']).replace(tzinfo=timezone.utc).timestamp()),
+                       u='mailto:' + a if mail else a, w='Worldwide' if not pl else ', '.join(sorted(n for _, n in pl)) if len(pl) < 4 else f'{len(pl)} countries', z=sorted(c for c, _ in pl),
+                       e=x.get('type', ''), p=x.get('pay', ''), x=0, n=notes(body), b=x['text'].strip()[:6000] if mail else '')
+        except (KeyError, ValueError) as e:
+            print(f"::warning::A company job was left out ({x.get('id')}): {e}")
+
+
 def norm(x):
     return ' '.join(re.findall(r'\w+', re.sub(r'\b(inc|llc|ltd|gmbh)\b\.?', '', x.lower())))
 
@@ -290,18 +308,21 @@ def appeared(e, start):
 def build(groups, H, now):
     """One row per job. Fourth value: 1 = exact date, 0 = "or earlier", 2 = age not confirmed (then the last value is its place). Returns {country code or 'WW': [rows, newest first]} and the evidence for every note."""
     today, out, seen, evidence = int(now // DAY), collections.defaultdict(list), collections.defaultdict(set), []
-    order = {'H': 0, 'J': 1, 'R': 2}
+    order = {'C': -1, 'H': 0, 'J': 1, 'R': 2}
     cards, maybe, new, older, had = [], {}, [], [], set(H.get('pool', []))
     for k, g in groups.items():
         first, _, exact, reposts, last, _ = H['keys'][k]
         g = [j for j in g if not j['x'] or j['x'] > now]
+        own = [j for j in g if j['s'] == 'C']
+        if own: first, exact, reposts = max(int(j['d'] // DAY) for j in own), 1, 0      # the company gave us the date
         if not g or not (today - first <= MAX_AGE or (reposts and today - last <= MAX_AGE)):
             continue
         j = min(g, key=lambda j: (order[j['s']], -j['d']))
         found = {}
         for x in g: found.update(x['n'])
-        unsure = not reposts and not dated(H['keys'][k])
-        row = [j['t'], j['c'], last if reposts else first, 2 if unsure else exact, j['w'], j['u'].split('/', 3)[3], j['e'], j['p'], j['s'], j['x'] // DAY, reposts, first, ''.join(sorted(found))]
+        unsure = not own and not reposts and not dated(H['keys'][k])
+        row = [j['t'], j['c'], last if reposts else first, 2 if unsure else exact, j['w'], j['u'] if own else j['u'].split('/', 3)[3], j['e'], j['p'], j['s'], j['x'] // DAY, reposts, first, ''.join(sorted(found))]
+        if own: row += [j['id'], j['b']]
         if not unsure:
             cards.append((j, row, found))
             continue
@@ -372,7 +393,7 @@ def main():
         raise Stop('our record is missing. Not starting a new one by accident.')
     codes = json.load(open(os.path.join(os.path.dirname(__file__), 'countries.json')))
     now, jobs, counts = time.time(), [], {}
-    for s, src in (('H', himalayas(os.environ.get('HIMALAYAS_KEY'), codes, o.trial_pages)), ('J', jobicy(codes)), ('R', remoteok(codes))):
+    for s, src in (('H', himalayas(os.environ.get('HIMALAYAS_KEY'), codes, o.trial_pages)), ('J', jobicy(codes)), ('R', remoteok(codes)), ('C', company(codes))):
         got = []
         try:
             for j in src:

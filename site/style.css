@@ -121,3 +121,4 @@ mark{background:light-dark(#dfe3bd,#4a5228);color:inherit;border-radius:3px;padd
 /* logo and short footer on every page */
 .top .in{display:flex;flex-wrap:wrap;align-items:center;gap:2px 28px}.lg{display:block;width:118px;color:inherit}.lg svg{display:block;width:100%;height:auto}.mini{padding-block:28px}.mini .in{display:block}.mini p{margin:0 0 10px;max-width:none}.mini a{margin-right:20px;color:inherit}.mini .end{margin-top:14px;padding-top:16px;font-size:18px}@media(max-width:560px){.lg{width:100%}.lg svg{width:118px}}
 .end2{display:block}.end2 p{margin:0}.end2 .lk{min-height:32px;font-size:15px}.rp .sub{font-weight:400;margin-top:-6px}.rp .chips+p{margin-top:16px}
+.bd{grid-column:1/-1;margin:4px 0 0}.bd p{white-space:pre-wrap;padding-bottom:14px}.wr .sv{display:inline-flex;align-items:center;text-decoration:none}.scene .wr a.on{color:var(--on)}

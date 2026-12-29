@@ -2,7 +2,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { script } from './script.js';
 
-const HOSTS = new Set(['himalayas.app', 'jobicy.com', 'remoteok.com']);
+const HOSTS = new Set(['himalayas.app', 'jobicy.com', 'remoteok.com', 'oliveyardjobs.com']);
 const REASON = { old: "It's old", closed: "It's closed", money: 'It asks for money', wrong: 'The details are wrong', age: 'More than 35 days old?' };
 const DETAIL = { title: 'job title', company: 'company', place: 'who can apply', hours: 'full-time or part-time', pay: 'pay', link: 'link', other: 'something else' };
 const YES = { yes: 'yes', no: 'no' };

@@ -9,4 +9,6 @@ A free page of recent remote jobs, by country: https://oliveyardjobs.com
 - `worker/` receives reports about a listing: the job, the reason and the day. They can be read only on the private address.
 - Keys live in GitHub secrets: `HIMALAYAS_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. Never write them in a file.
 
-Jobs come from Himalayas, Jobicy and Remote OK. Fonts: Familjen Grotesk and Figtree (SIL Open Font License).
+`engine/company_jobs.json` holds jobs that companies asked us to show, added by hand after we checked who sent them.
+
+Jobs come from Himalayas, Jobicy, Remote OK and companies. Fonts: Familjen Grotesk and Figtree (SIL Open Font License).
