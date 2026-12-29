@@ -22,11 +22,10 @@ function where(j){
  return 'Remote, '+(k=='one'?'only for people in ':'open to ')+j.w.replace('LATAM','Latin America').replace('EMEA','Europe, Middle East and Africa').replace('APAC','Asia-Pacific').replace(/\bUSA?\b|United States/,'the US').replace(/\bUK\b|United Kingdom/,'the UK').replace(/^(Philippines|Netherlands|United Arab Emirates|Dominican Republic)/,'the $1')}
 function age(j){
  const n=Math.max(0,today-j.d),ago=n<1?'today':n==1?'yesterday':n+' days ago';
- const on=`, ${date(j.d)}`;
  if(j.exact==2)return['Age not confirmed',`open since ${date(j.first)} or earlier`];
  if(j.rep)return['Reposted',ago+`, first seen ${date(j.first)}${j.exact?'':' or earlier'}`];
- if(!j.exact)return n<1?['','Updated today'+on]:[n>10?'Late':'',`Open for at least ${n} ${n==1?'day':'days'}, since ${date(j.d)} or earlier`];
- return[n<=10?'Fresh':'Late',(j.s=='H'?'First seen ':'Posted ')+ago+on]}
+ if(!j.exact)return['',`Open since ${date(j.d)} or earlier`];
+ return['Posted on '+SRC[j.s][0],date(j.d)]}
 function checks(j){
  const n=[];
  if(j.rep>1)n.push(`First seen ${date(j.first)}${j.exact?'':' or earlier'}. Reposted ${j.rep} times.`);
@@ -41,7 +40,7 @@ function checks(j){
 function card(j){
  const a=el('article'),L=el('div'),f=el('p','f'),g=el('span','age'),[b,t]=age(j);
  L.append(el('h2','',j.t),el('p','co',j.c));
- if(b)g.append(el('b',j.exact>1?'nk':'',b),j.rep?' ':', ');g.append(b?t[0].toLowerCase()+t.slice(1):t);f.append(g,el('span','',where(j)));
+ if(b)g.append(el('b','nk',b),j.rep?' ':', ');g.append(t);f.append(g,el('span','',where(j)));
  if(j.e)f.append(el('span','',j.e.replace(/(Full|Part) Time/g,'$1-time')));if(j.p)f.append(el('span','',j.p));L.append(f);
  const r=el('div','act'),k=el('a','go','See job on '+SRC[j.s][0]);k.href=j.u;k.target='_blank';k.rel='noopener';
  const s=el('button','sv',sv[j.u]?(sv[j.u].st||'Saved'):'Save');s.setAttribute('aria-pressed',!!sv[j.u]);s.setAttribute('aria-label',(sv[j.u]?'Remove from saved: ':'Save: ')+j.t);
