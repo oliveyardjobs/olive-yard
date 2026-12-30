@@ -44,6 +44,9 @@ for u in sorted(D):
         t = html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'<(script|style)\b.*?</\1>', ' ', t, flags=re.S)))
     t = re.sub(r'\s+', ' ', t)
     print(f'\n## {s} {u} [{",".join(D[u])}] {len(t)} letters | {html.unescape(title)[:90]}' + (f' | moved to {e}' if e.rstrip('/') != u.rstrip('/') else ''))
+    if len(sys.argv) > 2:  # read the text around some words
+        for m in list(re.finditer(sys.argv[2], t))[:4]: print('   >>', t[max(0, m.start()-150):m.end()+900])
+        continue
     for k, W in F.items():
         if k in u:
             for w in W:

@@ -6,6 +6,9 @@ on:
       only:
         description: "Only addresses with these words (empty means all)"
         default: ""
+      show:
+        description: "Show the text around these words"
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -14,6 +17,7 @@ jobs:
     timeout-minutes: 15
     env:
       ONLY: ${{ inputs.only }}
+      SHOW: ${{ inputs.show }}
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get install -y -qq poppler-utils > /dev/null && python3 engine/links.py $ONLY
+      - run: sudo apt-get install -y -qq poppler-utils > /dev/null && if [ -n "$SHOW" ]; then python3 engine/links.py "$ONLY" "$SHOW"; else python3 engine/links.py $ONLY; fi
