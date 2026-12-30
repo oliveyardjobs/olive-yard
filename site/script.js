@@ -94,7 +94,7 @@ function est(){const t=$('script').value,b=(t.match(/\[[^\]]*\]/g)||[]).length,n
  const time=s<60?`${s} seconds`:`${Math.floor(s/60)} minute${s>=120?'s':''}${s%60?` and ${s%60} seconds`:''}`;
  $('est').textContent=`About ${time}${b?`, once you finish the ${b==1?'part':`${b} parts`} in [brackets] with a sentence or two each`:''}. This is our estimate. Read it aloud to be sure.`}
 function build(quiet){if(ai)return own();if(edited&&quiet){$('again').hidden=false}else{$('script').value=text();edited=false;$('again').hidden=true}est();own()}
-function own(){$('ai').textContent=`I'm giving you my resume. Write a script for my ${len}-minute intro video for recruiters, about ${len*SPEED} words.
+function own(){$('ai0').textContent=$('ai').textContent=`I'm giving you my resume. Write a script for my ${len}-minute intro video for recruiters, about ${len*SPEED} words.
 
 - Use only facts from my resume. Never add numbers, skills or employers.
 - Write the way people speak, in short and simple sentences.
@@ -111,7 +111,7 @@ End with: "I would be glad to tell you more about my work. Thank you for watchin
 First ask me up to three questions, one at a time. Then write the script.`}
 $('script').oninput=()=>{edited=true;est()};
 $('again').onclick=()=>{build(false);$('script').focus()};
-document.querySelectorAll('[data-len]').forEach(b=>b.onclick=()=>{len=+b.dataset.len;document.querySelectorAll('[data-len]').forEach(x=>x.setAttribute('aria-pressed',x==b));build(true)});
+document.querySelectorAll('[data-len]').forEach(b=>b.onclick=()=>{len=+b.dataset.len;document.querySelectorAll('[data-len]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.len==len));build(true)});
 build(false);
 
 // --- with AI
