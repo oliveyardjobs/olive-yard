@@ -1,7 +1,7 @@
 # By hand only: opens every outside link on our pages and looks for the facts we take from it. Changes nothing.
 import re, glob, html, subprocess, urllib.request, collections, time, http.cookiejar
 F = {  # part of the address: words that must still be there
- 'job-emploi-eng': ['official (website|phone)|website', 'free|web-based|gmail', 'receiv\\w+ (money|payments|funds)|bank account', '888-495-8501', 'police', 'reportcyberandfraud|Report Cybercrime'],
+ 'job-emploi-eng': ['official (website|phone)|website', 'e-?mail address|web-based|gmail|hotmail', '(use|using) your (own |personal )?(bank )?account|receive (and|or) (send|transfer|forward)|financial agent|your bank account', '888-495-8501', 'police', 'reportcyberandfraud|Report Cybercrime'],
  'application-flows': ['48 hours', 'technical|software|tech\\b'],
  'articles/job-scams': ['scam.{0,20}review.{0,20}complaint', 'someone you trust|talk about', 'never (ask|have) you to pay|honest employers', 'gift card', 'bounce', 'revers|get your money back|money transfer', 'ReportFraud'],
  'jobs-and-employment-scams': ['website', 'phone number|contact details', 'instant|right away|urgent|quick|pressure', 'passport|identity', 'interview', 'ReportCyber|cyber.gov.au|police', 'bank|card|personal'],
@@ -10,7 +10,7 @@ F = {  # part of the address: words that must still be there
  'fraud-tricks-and-scams': ['0300 123 2040', 'Report Fraud', 'outside|abroad|overseas|local police'], '263949': ['088'],
  'report-cybercrime-online': ['France', 'Spain'], 'dev.to': ['33 days|33-day|median'], 'data-usage': ['train', 'stor|retain|log'],
  'covering-letter': ['name', 'website', 'different|each (job|application)|new', 'example', 'copy', '3 to 5|200', 'faithfully', 'sincerely'],
- 'cover-letters.aspx': ['Human Resources', 'title'], 'Chapter-5': ['one week', 'closing date', 'phone|voice'],
+ 'cover-letters.aspx': ['Human Resources', 'title'], 'Chapter-5': ['(no more than|within|after) (one|a|1) week', 'clos(es|ing|ed)|deadline', 'voice.?mail|leave a message|by phone'],
  'thank-you-notes': ['24 hours', 'name'], 'follow-up-after': ['forgot|wish'], 'yt.jobbank': ['two weeks', 'call|phone'],
  'interview-advice/interview-advice': ['website', 'questions', 'practi[sc]e', '5 to 10|10 minutes', 'internet'],
  'top-10-interview': ['typical day', '2 or 3|examples'], 'the-star-method': ['Situation', 'volunteer|home|work'],
@@ -19,7 +19,7 @@ F = {  # part of the address: words that must still be there
  'eeoc.gov': ['photograph'], 'solicitud-de-empleo': ['foto', 'reciente|formal|discrimina'], 'LFT.pdf': ['Art[ií]culo 133', 'origen [ée]tnico'],
  'photo-de-cv': ['photo', 'communication|technique'], '21555': ['photo', 'mannequin|exceptionn'], 'bewerbungsunterlagen': ['Foto|Bild'],
  'faq_tips_for_employers': ['photo|picture'], 'formatting.aspx': ['header', 'image|graphic|photo|picture'], 'write-your-resume-for-current': ['AI\\b|ChatGPT|artificial', 'identical|similar|same|reject'],
- '3687133': ['Qu[eé]bec', '10 percentage'], 'newsroom.iza': ['10 percentage|percentage points', 'Qu[eé]bec', 'secretar'],
+ '3687133': ['Qu[eé]bec', '10 percentage'], 'docs.iza': ['10 percentage|percentage points', 'Qu[eé]bec', 'secretar'],
  '6e68f7e0': ['language', 'interview'], 'video-and-telephone': ['quiet', 'light', 'window|behind'], 'InterviewSkills': ['eye level', 'light'],
  'how-to-do-well-in-video': ['quiet|background', 'record|practi[sc]e'], 'answer/7166529': ['Anyone with the link', 'Viewer', 'Restricted'], 'answer/157177': ['Unlisted'],
  'share-outside-dropbox': ['link', 'without|don.t have'], 'available-loom': ['25 (videos|video)|25', '5.?min'], 'agents/pricing': ['100', '\\b5\\b'],
@@ -45,5 +45,5 @@ for u in sorted(D):
     for k, W in F.items():
         if k in u:
             for w in W:
-                m = re.search(w, t, re.I); print('   ', 'ok     ' if m else 'MISSING', w[:40], '|', t[max(0, m.start()-70):m.end()+90] if m else '')
+                m = re.search(w, t, re.I); print('   ', 'ok     ' if m else 'MISSING', w[:40], '|', t[max(0, m.start()-160):m.end()+200] if m else '')
     time.sleep(1)
