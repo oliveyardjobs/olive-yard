@@ -50,7 +50,7 @@ function card(j){
  if(j.body){const d=el('details','bd');d.append(el('summary','','Read the job'),el('p','',j.body));a.append(d)}
  const n=checks(j);
  if(n.length){const c=el('div','ck big'),u=el('ul');c.append(el('h3','','Check before you apply'));n.forEach(x=>{const l=el('li','',Array.isArray(x)?x[0]+' ':x);if(Array.isArray(x)){const k=el('a','','Why we show this');k.href='check.html#'+x[1];l.append(k)}u.append(l)});c.append(u);a.append(c)}
- const z=el('div','ck f end2'),w=el('p','',j.s=='C'?'Sent to us by the company. You apply directly with them.':'If the company has this job on its own site, apply there.'),y=el('p','','Your feedback helps us keep these jobs up to date. '),q=el('button','lk','Something wrong with this listing?'),o=el('div','exp rp');
+ const z=el('div','ck f end2'),w=el('p','',j.s=='C'?'Sent to us by the company. You apply directly with them.':'Found on a job board. If the company has this job on its own site, apply there.'),y=el('p','','Your feedback helps us keep these jobs up to date. '),q=el('button','lk','Something wrong with this listing?'),o=el('div','exp rp');
  y.append(q);o.hidden=true;q.setAttribute('aria-expanded','false');q.onclick=()=>{o.hidden=!o.hidden;q.setAttribute('aria-expanded',!o.hidden);if(!o.hidden)report(j,o)};
  z.append(w,y);a.append(z,o);
  return a}
