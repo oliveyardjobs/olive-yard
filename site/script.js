@@ -99,9 +99,15 @@ function own(){$('ai').textContent=`I'm giving you my resume. Write a script for
 - Use only facts from my resume. Never add numbers, skills or employers.
 - Write the way people speak, in short and simple sentences.
 - Don't read my resume aloud. Choose two or three results, and tell them as short stories.
+- Keep past work in the past, and never make a number or a result sound bigger than in my resume.
+- If my resume shows that I have worked remotely, say it.
+- Mention each main field I have worked in, even briefly.
+- If I did something as a volunteer, say so.
 - Leave out my address, phone number, age, family and anything confidential.
 - Don't say what job I want. This video is general.
 ${picked.length?`- Include these, because I'm proud of them:\n${picked.map(x=>'  - '+x).join('\n')}\n`:''}
+End with: "I would be glad to tell you more about my work. Thank you for watching."
+
 First ask me up to three questions, one at a time. Then write the script.`}
 $('script').oninput=()=>{edited=true;est()};
 $('again').onclick=()=>{build(false);$('script').focus()};
