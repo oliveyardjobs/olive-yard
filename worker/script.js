@@ -49,16 +49,16 @@ ORDER, one short paragraph each
 1. "Hi, I'm" and their first and last name, once in the whole script, in normal letters even if the resume uses capitals. ${country(text) ? `Then say that they live in ${country(text)}.` : 'Say nothing about where they live.'} Then the languages they speak, if the resume lists them.${extra(text) ? ` Then this exact sentence: ${extra(text)}` : ' Write everything in English.'}
 2. Their most recent work, and what they do or did there. If the resume states their total years of experience, say it here with the same limit. If the job has an end date, use the past tense.${remote(text) ? ' The resume mentions remote work: if it says they have worked remotely or from home, always say so here, with the year if there is one. If it only says they want a remote job, do not mention it.' : ''}
 3. The ${minutes === 1 ? 'two' : 'three or four'} strongest results from paid work, with the numbers from the resume. Leading people, creating something new and solving a problem are strong. Small sums and routine tasks are not.
-4. Earlier work. Name every other field they were paid to work in, even the oldest one, with one thing they did in each, in ${minutes === 1 ? 'one or two sentences' : 'two to four sentences'}. Several jobs in the same field count as one.
+4. Earlier work. Name every other field they were paid to work in, even the oldest one, with one thing they did in each, in ${minutes === 1 ? 'one or two sentences' : 'two to four sentences'}. Several jobs in the same field count as one, and each job is told once.
 ${volunteer(text) ? '5. Volunteer work, in one sentence, only what they led.' : '5. (Nothing here. Do not talk about volunteer work.)'}
 6. Work tools they use, in one sentence, if the resume names any.
-7. One short closing sentence built from something they really did, such as the kind of work or people they know well. Never "I am ready to bring my experience to your team". Then "Thank you for watching."
+7. These exact words: "I would be glad to tell you more about my work. Thank you for watching."
 Skip any paragraph the resume has no facts for.
 
 STYLE
 - First person. Short sentences and simple words that are easy to say aloud. Warm and natural, never like an advertisement and never like a list read aloud. Do not start more than two sentences in a row with "I".
 - Correct any spelling or grammar mistake from the resume.
-- Do not use: passionate, dynamic, leverage, proven track record, results-driven, seamless, spearheaded, excited.
+- Do not use: extensive, passionate, dynamic, leverage, proven track record, results-driven, seamless, spearheaded, excited.
 - ${minutes === 1 ? '110 to 140' : '230 to 280'} words. If the resume has enough facts, use the full length. If it is short, write less instead of inventing.
 - Plain text only: no title, no headings, no lists, no stage directions, no notes, no brackets, no quotation marks around the script.`;
 
@@ -69,7 +69,7 @@ export async function write(env, text, minutes, model = MODELS[0]) {
     ...(model.includes('gemma-4') ? { chat_template_kwargs: { enable_thinking: false } } : {}),
   });
   const t = typeof r === 'string' ? r : r?.response ?? r?.choices?.[0]?.message?.content ?? '';
-  const out = String(t).replace(/<think>[\s\S]*?<\/think>/g, '').replace(/\*\*|^#+ .*$/gm, '').replace(/^["“]|["”]$/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  const out = String(t).replace(/<think>[\s\S]*?<\/think>/g, '').replace(/\*\*|^#+ .*$/gm, '').replace(/(\$[\d,.]+) dollars/g, '$1').replace(/^["“]|["”]$/g, '').replace(/\n{3,}/g, '\n\n').trim();
   // A sentence about something missing is never useful: take it out.
   return out.replace(GAP, '').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 }
