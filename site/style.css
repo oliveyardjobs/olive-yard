@@ -128,3 +128,5 @@ nav .hire{margin-left:auto;border:1.5px solid currentColor;border-radius:8px;pad
 .three>.tag{display:none}.walk .opt,.scene details.opt{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}.ot{margin:0 0 14px}.scene summary.ot{margin:0;padding:0 28px 0 0}.scene .opt[open]>summary.ot{margin-bottom:14px}.ot small,.ot b,.ot span{display:block}.ot small{font-size:14px;font-weight:600;color:var(--dim)}.ot b{font-weight:700;font-size:19px;line-height:1.3}.ot span{font-size:15px;font-weight:400;margin-top:2px}.opt>:last-child{margin-bottom:0}.opt .chips+p{margin-top:16px}
 
 .go3{background:var(--note);border-radius:12px;padding:16px 18px;margin:18px 0}.go3 p{margin:0 0 10px}.go3>:last-child{margin-bottom:0}.go3 .tx{background:var(--bg)}.go3 .sv{background:var(--bg)}.go3 .sv+.ok+p{margin-top:16px}.scene .rr{padding:0!important}.rr li{flex-wrap:wrap}.rr li>.tx{flex:1 1 220px;background:none;padding:0;border:0;margin:0}.rr .ok{flex-basis:100%;margin:0}.rr .ok:empty{display:none}
+
+.scene .rows>h3{font-size:22px;line-height:1.25;margin:34px 0 2px}.rows>p.tapq{font-weight:400;margin:0 0 12px}
