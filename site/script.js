@@ -30,7 +30,7 @@ async function docx(buf){
   p+=46+a+x+c}
  throw 0}
 
-const step=()=>$('cv').closest('.step'),next=()=>step().querySelector(':scope>.tools .on').click();
+const step=()=>$('cv').closest('.step'),next=()=>step().querySelector('.tools .on').click();
 // Contact details are taken out before anything is sent. The server does it again.
 const clean=t=>t.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g,'').replace(/\b(?:https?:\/\/|www\.)\S+/gi,'').replace(/\b(?:[a-z0-9-]+\.)+(?:com|org|net|io|fr|mx|es|de|co|me|app|uk)(?:\/\S*)?/gi,'').replace(/(?:\+|\b00)\d[\d ().-]{6,}\d|\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b|\b0\d(?:[ .-]?\d{2}){4}\b/g,'').replace(/(?:\s*[|•·]\s*){2,}/g,' | ').replace(/^[\s|]+$/gm,'').replace(/[ \t]+/g,' ').replace(/ ?\| ?$/gm,'').replace(/\n{2,}/g,'\n').trim();
 // --- from rows on the page to whole lines
@@ -71,9 +71,9 @@ $('cv').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)ret
  try{const n=f.name.toLowerCase(),b=await f.arrayBuffer(),h=new Uint8Array(b.slice(0,4)),is=(...x)=>x.every((c,i)=>h[i]==c);
   const rows=is(37,80,68,70)?await pdf(b):is(80,75,3,4)&&n.endsWith('.docx')?await docx(b):n.endsWith('.txt')?new TextDecoder().decode(b).split(/\r?\n/):null;
   if(!rows)return bad('We can read PDF and Word (.docx) files. For any other file, please paste the text.');
-  if(load(rows))m('Your resume is ready.');else bad('We found no text in this file. It may be a scan or a picture. Please paste the text instead.')}
+  if(load(rows)){$('o1').append($('got'));$('cvp').textContent='';m('Your resume is ready.')}else bad('We found no text in this file. It may be a scan or a picture. Please paste the text instead.')}
  catch(x){bad('We could not read this file. Please paste the text instead.')}};
-$('cvt').oninput=()=>{if(load($('cvt').value.split(/\r?\n/)))$('cvm').textContent='Your resume is ready.'};
+$('cvt').oninput=()=>{const ok=load($('cvt').value.split(/\r?\n/));$('cvm').textContent='';$('cvp').textContent=ok?'Your resume is ready.':'';if(ok)$('pasted').append($('got'))};
 
 // --- the script
 const low=x=>/^(\p{Lu}\p{Ll}|A )/u.test(x)?x[0].toLowerCase()+x.slice(1):x;
@@ -116,7 +116,7 @@ build(false);
 
 // --- with AI
 const mode=on=>{ai=on;$('tellai').hidden=!on;$('tellme').hidden=on;$('warn').hidden=true;$('again').hidden=true};
-$('noai').onclick=()=>{mode(false);edited=false;$('ways').hidden=true;$('pick').hidden=false;step().classList.remove('auto');build(false);$('pick').querySelector('h3').scrollIntoView({block:'nearest'})};
+$('noai').onclick=()=>{mode(false);edited=false;$('ways').hidden=true;$('pick').hidden=false;step().classList.remove('auto');$('pick').append(step().querySelector('.tools'));build(false);$('pick').querySelector('h3').scrollIntoView({block:'nearest'})};
 const W=Object.fromEntries('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ').map((x,i)=>[x,i+1]).concat([['thirty',30],['forty',40],['fifty',50],['sixty',60],['seventy',70],['eighty',80],['ninety',90]]));
 const tens=/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-(one|two|three|four|five|six|seven|eight|nine)\b/g;
 const nums=t=>new Set((t.toLowerCase().replace(/(\d)[,.](?=\d{3}\b)/g,'$1').replace(tens,(m,a,b)=>W[a]+W[b]).match(/\d+|[a-z]+/g)||[]).filter(x=>/\d/.test(x)||Object.hasOwn(W,x)).map(x=>String(W[x]??x)));
