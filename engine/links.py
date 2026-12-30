@@ -1,0 +1,49 @@
+# By hand only: opens every outside link on our pages and looks for the facts we take from it. Changes nothing.
+import re, glob, html, subprocess, urllib.request, collections, time, http.cookiejar
+F = {  # part of the address: words that must still be there
+ 'job-emploi-eng': ['official (website|phone)|website', 'free|web-based|gmail', 'receiv\\w+ (money|payments|funds)|bank account', '888-495-8501', 'police', 'reportcyberandfraud|Report Cybercrime'],
+ 'application-flows': ['48 hours', 'technical|software|tech\\b'],
+ 'articles/job-scams': ['scam.{0,20}review.{0,20}complaint', 'someone you trust|talk about', 'never (ask|have) you to pay|honest employers', 'gift card', 'bounce', 'revers|get your money back|money transfer', 'ReportFraud'],
+ 'jobs-and-employment-scams': ['website', 'phone number|contact details', 'instant|right away|urgent|quick|pressure', 'passport|identity', 'interview', 'ReportCyber|cyber.gov.au|police', 'bank|card|personal'],
+ 'fausses-offres': ['SIRET', 'messagerie|adresse', 'preuves|conserve', 'banque', '805 805 817', 'internet-signalement|PHAROS'],
+ 'telegram-messenger': ['Telegram', 'interview'], 'job-offer-text': ['Ignore', 'WhatsApp', 'Telegram'],
+ 'fraud-tricks-and-scams': ['0300 123 2040', 'Report Fraud', 'outside|abroad|overseas|local police'], '263949': ['088'],
+ 'report-cybercrime-online': ['France', 'Spain'], 'dev.to': ['33 days|33-day|median'], 'data-usage': ['train', 'stor|retain|log'],
+ 'covering-letter': ['name', 'website', 'different|each (job|application)|new', 'example', 'copy', '3 to 5|200', 'faithfully', 'sincerely'],
+ 'cover-letters.aspx': ['Human Resources', 'title'], 'Chapter-5': ['one week', 'closing date', 'phone|voice'],
+ 'thank-you-notes': ['24 hours', 'name'], 'follow-up-after': ['forgot|wish'], 'yt.jobbank': ['two weeks', 'call|phone'],
+ 'interview-advice/interview-advice': ['website', 'questions', 'practi[sc]e', '5 to 10|10 minutes', 'internet'],
+ 'top-10-interview': ['typical day', '2 or 3|examples'], 'the-star-method': ['Situation', 'volunteer|home|work'],
+ 'cv-sections': ['Arial', '11', '2 (sides|pages)|two (sides|pages)', 'gap', 'references', 'date of birth|age', 'tables|text boxes', 'AI\\b', 'STAR', 'spelling'],
+ 'OBTT_ResumeBasics': ['picture|photo', 'header', 'CRM|acronym', 'Word', 'master|full list', 'age|marital', 'STAR|Situation'],
+ 'eeoc.gov': ['photograph'], 'solicitud-de-empleo': ['foto', 'reciente|formal|discrimina'], 'LFT.pdf': ['Art[ií]culo 133', 'origen [ée]tnico'],
+ 'photo-de-cv': ['photo', 'communication|technique'], '21555': ['photo', 'mannequin|exceptionn'], 'bewerbungsunterlagen': ['Foto|Bild'],
+ 'faq_tips_for_employers': ['photo|picture'], 'formatting.aspx': ['header', 'image|graphic|photo|picture'], 'write-your-resume-for-current': ['AI\\b|ChatGPT|artificial', 'identical|similar|same|reject'],
+ '3687133': ['Qu[eé]bec', '10 percentage'], 'newsroom.iza': ['10 percentage|percentage points', 'Qu[eé]bec', 'secretar'],
+ '6e68f7e0': ['language', 'interview'], 'video-and-telephone': ['quiet', 'light', 'window|behind'], 'InterviewSkills': ['eye level', 'light'],
+ 'how-to-do-well-in-video': ['quiet|background', 'record|practi[sc]e'], 'answer/7166529': ['Anyone with the link', 'Viewer', 'Restricted'], 'answer/157177': ['Unlisted'],
+ 'share-outside-dropbox': ['link', 'without|don.t have'], 'available-loom': ['25 (videos|video)|25', '5.?min'], 'agents/pricing': ['100', '\\b5\\b'],
+ 'answer/40608': ['Replace current sheet', 'Import'], 'microsoft-365/excel': ['free'], 'cnil.fr': ['plainte|CNIL'], 'customer-dpa': ['transfer'],
+}
+UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 OliveYardLinkCheck'
+D = collections.defaultdict(set)
+for f in glob.glob('site/*.html'):
+    for u in re.findall(r'href="(https?://[^"]+)"', open(f).read()): D[html.unescape(u)].add(f[5:-5])
+for u in sorted(D):
+    try:
+        o = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        r = o.open(urllib.request.Request(u, headers={'User-Agent': UA, 'Accept': 'text/html,application/pdf,*/*', 'Accept-Language': 'en,fr;q=0.8,es;q=0.7,de;q=0.6'}), timeout=60)
+        b = r.read(); s = r.status; e = r.geturl()
+    except Exception as x: print(f'\n## NOT READ {u} [{",".join(D[u])}] {x}'); continue
+    if b[:4] == b'%PDF':
+        open('/tmp/x.pdf', 'wb').write(b); t = subprocess.run(['pdftotext', '-layout', '/tmp/x.pdf', '-'], capture_output=True, text=True).stdout; title = 'PDF'
+    else:
+        t = b.decode('utf-8', 'replace'); title = ''.join(re.findall(r'<title[^>]*>(.*?)</title>', t, re.S)[:1]).strip()
+        t = html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'<(script|style)\b.*?</\1>', ' ', t, flags=re.S)))
+    t = re.sub(r'\s+', ' ', t)
+    print(f'\n## {s} {u} [{",".join(D[u])}] {len(t)} letters | {html.unescape(title)[:90]}' + (f' | moved to {e}' if e.rstrip('/') != u.rstrip('/') else ''))
+    for k, W in F.items():
+        if k in u:
+            for w in W:
+                m = re.search(w, t, re.I); print('   ', 'ok     ' if m else 'MISSING', w[:40], '|', t[max(0, m.start()-70):m.end()+90] if m else '')
+    time.sleep(1)
