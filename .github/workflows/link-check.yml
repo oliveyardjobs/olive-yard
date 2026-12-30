@@ -1,12 +1,19 @@
 name: Link check
 # Opens every outside link once and looks for the facts we take from it. Changes nothing on the page.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Only addresses with these words (empty means all)"
+        default: ""
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      ONLY: ${{ inputs.only }}
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get install -y -qq poppler-utils > /dev/null && python3 engine/links.py
+      - run: sudo apt-get install -y -qq poppler-utils > /dev/null && python3 engine/links.py $ONLY
